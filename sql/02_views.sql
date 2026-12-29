@@ -65,7 +65,7 @@ FROM trip t
 JOIN vehicle v  USING (license_plate)
 JOIN district o ON o.district_id = t.origin_id
 JOIN district d ON d.district_id = t.destination_id
-ORDER BY t.co2_saved_kg DESC;
+ORDER BY t.co2_saved_kg DESC, t.started_at DESC, t.license_plate;
 
 -- A1. Does traffic explain pollution, and after how many hours?
 CREATE VIEW a1_traffic_pollution_lag AS

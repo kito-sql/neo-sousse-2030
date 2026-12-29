@@ -19,11 +19,13 @@ build/
 .env.*.local
 
 # Generated data and reports
-data/
+data/*
+!data/real/
 *.log
 
 # Docker / OS / IDE
-pgdata/
+pgdata/*
+!data/real/
 .DS_Store
 Thumbs.db
 desktop.ini

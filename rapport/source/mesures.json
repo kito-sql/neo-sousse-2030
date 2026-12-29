@@ -1,1 +1,10 @@
-{"q1_polluted_zones": 0.23, "q2_sensor_availability": 0.046, "q3_engaged_citizens": 0.158, "q4_predictive_savings": 0.13, "q5_top_trips": 0.612, "a1_traffic_pollution_lag": 47.97, "a2_sensor_anomalies": 41.342, "q1_noindex": 6.17}
+{
+ "q1_polluted_zones": 0.161,
+ "q2_sensor_availability": 0.038,
+ "q3_engaged_citizens": 0.13,
+ "q4_predictive_savings": 0.111,
+ "q5_top_trips": 0.705,
+ "a1_traffic_pollution_lag": 39.504,
+ "a2_sensor_anomalies": 29.638,
+ "q1_noindex": 4.16
+}

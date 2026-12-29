@@ -39,7 +39,9 @@ def build_report(day: date | None = None) -> Path:
     for z in zones.itertuples():
         lines.append(f"| {z.name} | {z.mean} | {z.peak} | {z.readings} | "
                      f"{'exceeded' if z.mean > WHO_LIMIT else 'ok'} |")
-    lines += ["", f"Abnormal readings: {anomalies}", ""]
+    lines += ["", f"Abnormal readings: {anomalies}", "",
+              "Source: CAMS atmospheric model (Copernicus), through Open-Meteo.com, CC BY 4.0. "
+              "Modelled values, not street sensors.", ""]
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     path = REPORTS_DIR / f"air_quality_{day}.md"

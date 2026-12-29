@@ -1,20 +1,21 @@
 """Tests against the PostgreSQL container. Everything is rolled back at the end."""
 
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
 
+import pandas as pd
 import pytest
 from psycopg import errors
 
 from src.db import connect
 from src.etl import TABLES, load, transform
-from src.generate_data import generate
+from src.generate_data import REAL_DIR, generate
 
-END = datetime(2026, 11, 20, 12, tzinfo=UTC)
+TUNIS = timezone(timedelta(hours=1))
 
 
 @pytest.fixture(scope="module")
 def dataset():
-    return transform(generate(end=END))
+    return transform(generate())
 
 
 @pytest.fixture(scope="module")
@@ -55,6 +56,16 @@ def test_etl_rejects_each_kind_of_dirty_row(dataset):
         ("intervention", "needs a performer and a validator"): 1,
         ("intervention_technician", "needs a performer and a validator"): 1,
     }
+
+
+def test_real_pm25_is_loaded_unchanged(conn):
+    real = pd.read_csv(REAL_DIR / "air_quality.csv", parse_dates=["ts"])
+    expected = {(r.district_id, r.ts.to_pydatetime()): r.pm2_5 for r in real.itertuples()}
+    stored = {(d, ts): value for d, ts, value in rows(conn, """
+        SELECT s.district_id, r.ts, r.value
+        FROM sensor_reading r JOIN sensor s USING (sensor_id)
+        WHERE s.type_code = 'air_quality'""")}
+    assert stored == expected
 
 
 def test_etl_can_be_run_twice(conn, dataset):
@@ -103,7 +114,7 @@ def test_q1_polluted_zones(conn, dataset):
     r = data["sensor_reading"].merge(data["sensor"], on="sensor_id")
     r = r.merge(data["district"], on="district_id")
     ts = r["ts"].map(datetime.fromisoformat)
-    r = r[(r["type_code"] == "air_quality") & ((END - ts).dt.total_seconds() < 24 * 3600)]
+    r = r[(r["type_code"] == "air_quality") & (ts > ts.max() - timedelta(hours=24))]
     expected = r.groupby("name")["value"].mean()
     result = rows(conn, "SELECT district, avg_pm25 FROM q1_polluted_zones")
     assert {d for d, _ in result} == set(expected.index)
@@ -129,10 +140,9 @@ def test_q3_engaged_citizens(conn, dataset):
 def test_q4_predictive_savings(conn, dataset):
     i = dataset[0]["intervention"].merge(dataset[0]["sensor"], on="sensor_id")
     curative = i[i["nature"] == "curative"].groupby("type_code")["cost_tnd"].mean()
-    # November in Tunis starts on 31 October at 23:00 UTC.
-    start = datetime(2026, 10, 31, 23, tzinfo=UTC)
-    month = i[(i["nature"] == "predictive")
-              & (i["performed_at"].map(datetime.fromisoformat) >= start)]
+    done = i["performed_at"].map(datetime.fromisoformat)
+    start = done.max().astimezone(TUNIS).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month = i[(i["nature"] == "predictive") & (done >= start)]
     ok = month[month["ai_verdict"] == "approved"]
     expected = (ok["type_code"].map(curative) - ok["cost_tnd"]).sum()
     [(_, total, approved, savings)] = rows(conn, "SELECT * FROM q4_predictive_savings")
@@ -147,5 +157,6 @@ def test_q5_top_trips(conn, dataset):
 
 def test_analytical_views(conn):
     lags = dict(rows(conn, "SELECT * FROM a1_traffic_pollution_lag"))
-    assert max(lags, key=lags.get) == 1  # the generator delays pollution by one hour
+    assert list(lags) == [0, 1, 2, 3, 4]
+    assert all(-1 <= value <= 1 for value in lags.values())
     assert rows(conn, "SELECT count(*) FROM a2_sensor_anomalies")[0][0] > 0

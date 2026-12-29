@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" role="img" aria-label="PostgreSQL 17 query latency benchmark chart (dark theme)">
+  <style>
+    text { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; }
+    .mono { font-family: "Consolas", "SFMono-Regular", Menlo, monospace; }
+  </style>
+  <rect width="760" height="390" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+
+  <!-- Header -->
+  <text x="28" y="36" font-size="16" font-weight="600" fill="#E6EDF3">PostgreSQL 17 query latency across 42,614 sensor readings</text>
+  <text x="28" y="56" font-size="12" fill="#8B949E">Best of 9 runs from rapport/source/mesures.json (lower is faster)</text>
+
+  <!-- Section 1: Q1 Index Impact (0 to 5 ms scale) -->
+  <text x="28" y="88" font-size="11.5" font-weight="600" fill="#5EEAD4">1. Index impact on q1_polluted_zones (scale: 0 to 5 ms)</text>
+
+  <!-- Vertical gridlines for section 1 (x=230..640 => 82 px per ms) -->
+  <line x1="230" y1="98" x2="230" y2="158" stroke="#30363D" stroke-width="1"/>
+  <line x1="312" y1="98" x2="312" y2="158" stroke="#21262D" stroke-width="1"/>
+  <line x1="394" y1="98" x2="394" y2="158" stroke="#21262D" stroke-width="1"/>
+  <line x1="476" y1="98" x2="476" y2="158" stroke="#21262D" stroke-width="1"/>
+  <line x1="558" y1="98" x2="558" y2="158" stroke="#21262D" stroke-width="1"/>
+  <line x1="640" y1="98" x2="640" y2="158" stroke="#21262D" stroke-width="1"/>
+
+  <!-- Row: q1 no index (4.16 ms => 341.1 px) -->
+  <text x="220" y="121" text-anchor="end" font-size="11.5" fill="#8B949E">q1 without index</text>
+  <rect x="230" y="106" width="341" height="20" rx="4" fill="#D97706"/>
+  <text x="579" y="121" class="mono" font-size="11.5" font-weight="600" fill="#FBBF24">4.160 ms</text>
+
+  <!-- Row: q1 with idx_reading_ts (0.161 ms => 13.2 px) -->
+  <text x="220" y="149" text-anchor="end" font-size="11.5" font-weight="600" fill="#E6EDF3">q1 with idx_reading_ts</text>
+  <rect x="230" y="134" width="13.2" height="20" rx="3" fill="#38BDF8"/>
+  <text x="252" y="149" class="mono" font-size="11.5" font-weight="600" fill="#7DD3FC">0.161 ms  (25.8x faster)</text>
+
+  <!-- Divider label -->
+  <text x="28" y="177" font-size="11.5" font-weight="600" fill="#5EEAD4">2. Remaining business views (all under 1 ms)</text>
+
+  <!-- Vertical gridlines for section 2 -->
+  <line x1="230" y1="184" x2="230" y2="263" stroke="#30363D" stroke-width="1"/>
+  <line x1="312" y1="184" x2="312" y2="263" stroke="#21262D" stroke-width="1"/>
+  <line x1="394" y1="184" x2="394" y2="263" stroke="#21262D" stroke-width="1"/>
+  <line x1="476" y1="184" x2="476" y2="263" stroke="#21262D" stroke-width="1"/>
+  <line x1="558" y1="184" x2="558" y2="263" stroke="#21262D" stroke-width="1"/>
+  <line x1="640" y1="184" x2="640" y2="263" stroke="#21262D" stroke-width="1"/>
+
+  <!-- Row: q2 -->
+  <text x="220" y="198" text-anchor="end" class="mono" font-size="11" fill="#8B949E">q2_sensor_availability</text>
+  <rect x="230" y="185" width="4" height="16" rx="2" fill="#2DD4BF"/>
+  <text x="242" y="198" class="mono" font-size="11" fill="#E6EDF3">0.038 ms</text>
+
+  <!-- Row: q4 -->
+  <text x="220" y="218" text-anchor="end" class="mono" font-size="11" fill="#8B949E">q4_predictive_savings</text>
+  <rect x="230" y="205" width="9.1" height="16" rx="2" fill="#2DD4BF"/>
+  <text x="247" y="218" class="mono" font-size="11" fill="#E6EDF3">0.111 ms</text>
+
+  <!-- Row: q3 -->
+  <text x="220" y="238" text-anchor="end" class="mono" font-size="11" fill="#8B949E">q3_engaged_citizens</text>
+  <rect x="230" y="225" width="10.7" height="16" rx="2" fill="#2DD4BF"/>
+  <text x="249" y="238" class="mono" font-size="11" fill="#E6EDF3">0.130 ms</text>
+
+  <!-- Row: q5 -->
+  <text x="220" y="258" text-anchor="end" class="mono" font-size="11" fill="#8B949E">q5_top_trips</text>
+  <rect x="230" y="245" width="57.8" height="16" rx="3" fill="#2DD4BF"/>
+  <text x="296" y="258" class="mono" font-size="11" fill="#E6EDF3">0.705 ms</text>
+
+  <!-- Axis ticks for section 1+2 -->
+  <text x="230" y="274" text-anchor="middle" font-size="10" fill="#8B949E">0</text>
+  <text x="312" y="274" text-anchor="middle" font-size="10" fill="#8B949E">1 ms</text>
+  <text x="394" y="274" text-anchor="middle" font-size="10" fill="#8B949E">2 ms</text>
+  <text x="476" y="274" text-anchor="middle" font-size="10" fill="#8B949E">3 ms</text>
+  <text x="558" y="274" text-anchor="middle" font-size="10" fill="#8B949E">4 ms</text>
+  <text x="640" y="274" text-anchor="middle" font-size="10" fill="#8B949E">5 ms</text>
+
+  <!-- Section 3: Analytical full-history views (separate 0 to 45 ms scale) -->
+  <line x1="28" y1="288" x2="732" y2="288" stroke="#21262D" stroke-width="1"/>
+  <text x="28" y="309" font-size="11.5" font-weight="600" fill="#5EEAD4">3. Full-history analytical views (separate scale: 0 to 45 ms)</text>
+
+  <!-- Scale: x=230..640 (width 410 => 9.111 px per ms) -->
+  <line x1="230" y1="318" x2="230" y2="361" stroke="#30363D" stroke-width="1"/>
+  <line x1="366.7" y1="318" x2="366.7" y2="361" stroke="#21262D" stroke-width="1"/>
+  <line x1="503.3" y1="318" x2="503.3" y2="361" stroke="#21262D" stroke-width="1"/>
+  <line x1="640" y1="318" x2="640" y2="361" stroke="#21262D" stroke-width="1"/>
+  <rect x="230" y="320" width="270" height="16" rx="3" fill="#6E7681"/>
+  <text x="220" y="333" text-anchor="end" class="mono" font-size="11" fill="#8B949E">a2_sensor_anomalies</text>
+  <text x="508" y="333" class="mono" font-size="11" font-weight="600" fill="#E6EDF3">29.638 ms</text>
+
+  <rect x="230" y="342" width="359.9" height="16" rx="3" fill="#6E7681"/>
+  <text x="220" y="355" text-anchor="end" class="mono" font-size="11" fill="#8B949E">a1_traffic_pollution_lag</text>
+  <text x="598" y="355" class="mono" font-size="11" font-weight="600" fill="#E6EDF3">39.504 ms</text>
+
+  <text x="230" y="374" text-anchor="middle" font-size="10" fill="#8B949E">0</text>
+  <text x="366.7" y="374" text-anchor="middle" font-size="10" fill="#8B949E">15 ms</text>
+  <text x="503.3" y="374" text-anchor="middle" font-size="10" fill="#8B949E">30 ms</text>
+  <text x="640" y="374" text-anchor="middle" font-size="10" fill="#8B949E">45 ms</text>
+</svg>

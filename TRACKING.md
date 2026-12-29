@@ -21,9 +21,9 @@ Audit of 2026-12-28 against `__PM 26-27_.pdf`. The previous, larger version is c
 | Evaluation criterion | Answer |
 | --- | --- |
 | Modelling | 15 tables, all in BCNF |
-| Query performance | Index on `sensor_reading(ts)`: Q1 takes 0.18 ms instead of 5.4 ms (51,428 readings, best of 7 runs). Q2-Q5 take under 1 ms, `a1` and `a2` about 40 ms |
-| Interface | One page, five tabs, district and period filters |
-| Data and test scenarios | Dirty rows are injected and rejected by the ETL; 13 tests |
+| Query performance | Index on `sensor_reading(ts)`: Q1 takes 0.16 ms instead of 4.16 ms (42,614 readings, best of 9 runs). Q2-Q5 take under 1 ms, `a1` and `a2` 40 and 30 ms |
+| Interface | One page, five lazy-loaded tabs, Coastal Civic Console theme (IBM Plex Sans/Mono), URL-bound Filters popover, ECharts charts, Plotly maps, SQL popovers, Data quality expander |
+| Data and test scenarios | Dirty rows are injected and rejected by the ETL; 14 tests |
 | Innovative queries | `a1`: delay between traffic and pollution. `a2`: abnormal sensor readings |
 
 ## Removed
@@ -33,7 +33,7 @@ Audit of 2026-12-28 against `__PM 26-27_.pdf`. The previous, larger version is c
 | 17 of 32 tables: AI models, certification bodies, specialties, cost references, emission factors, stations, eco actions, status history, metric types, ETL logs... | Not in the PDF. What the PDF does ask for is now a column or a view |
 | Roles and privacy layer (4 database users) | Not in the PDF |
 | TimescaleDB, compression, continuous aggregate | Optional in the PDF; not useful for this volume |
-| OpenStreetMap, Open-Meteo and emission-factor connectors | Not in the PDF, which asks for coherent and realistic data |
+| OpenStreetMap, Open-Meteo and emission-factor connectors | Not in the PDF. Replaced on 2026-12-29 by one short program, `src/fetch_real_data.py` |
 | 4 of 6 innovative views | Two are enough for the criterion |
 | 7 dashboard pages, custom styles, logos, own data layer | One page covers task 10 |
 | HTML copy of the report, data dictionary, demo guide, benchmark log | Repeated the report or the code |
@@ -53,6 +53,10 @@ Fixed:
 | Wrong station positions, two air quality scales, contradictory energy figures | The parts concerned were removed |
 | Tests overwrote the loaded data (found during this rewrite) | Tests run in a transaction that is rolled back |
 | Maps centred on the ocean with Plotly 7, unreadable sensor identifiers | Explicit map centre, identifiers converted to text |
+| Heat map hid the least polluted district (scale started at the minimum) | Scale starts at 0 |
+| All data was synthetic | Real PM2.5, routes, day/night and published CO2 factors since 2026-12-29 |
+| Report had no keys table and no link to the specification | Section 4.4 and Annexe B added |
+| Dashboard sidebar crowding, inconsistent chart engines, missing alt text, and rescaled heat map under single-district filter | Redesigned with locked light Coastal Civic Console theme (`.streamlit/config.toml`), top-bar Filters popover (`bind="query-params"`), `st.card` panels with SQL popovers, ECharts + Plotly maps with fixed citywide scale, 90% SLA line, textual status labels, Data quality expander, and `alt=` on all displays |
 
 Open:
 
@@ -60,8 +64,9 @@ Open:
 | --- | --- |
 | Author and supervisor names missing in the report | To be filled in by the authors |
 | The PDF does not define the "saving" of a predictive intervention | Assumption used: average curative cost for the same sensor type minus actual cost. Confirm with the supervisor |
-| CO2 per km and intervention costs are assumptions | State it during the presentation |
-| `a1` finds a one-hour delay because the generator creates it | It shows that the query works, not a real result |
-| The dashboard shows citizens' names (question 3) | Acceptable because the data is synthetic |
+| Intervention costs are assumptions; CO2 factors are for average cars | State it during the presentation |
+| PM2.5 comes from a model with one point every 11 km: two pairs of districts have equal values | State it during the presentation |
+| `a1` compares real pollution with simulated traffic | No conclusion possible without real traffic counts |
+| The dashboard shows citizens' names (question 3) | Acceptable because the people are fictional |
 | Map backgrounds need an internet connection | Check the connection before the presentation |
 | The daily report runs only while its command is running | Enough for a demonstration |

@@ -1,6 +1,79 @@
 [theme]
+# Coastal Civic Console — locked light mode, projector-safe
 base = "light"
-primaryColor = "#0B7D67"
+primaryColor = "#164E63"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EDF2F5"
+textColor = "#14212B"
+linkColor = "#164E63"
+borderColor = "#CBD5DC"
+codeBackgroundColor = "#F4F7F9"
+codeTextColor = "#14212B"
+
+# Semantic status colors (strong contrast on white surfaces)
+greenColor = "#166534"
+greenTextColor = "#166534"
+orangeColor = "#92400E"
+orangeTextColor = "#92400E"
+yellowColor = "#A16207"
+yellowTextColor = "#A16207"
+redColor = "#B91C1C"
+redTextColor = "#B91C1C"
+blueColor = "#164E63"
+blueTextColor = "#164E63"
+grayColor = "#4A5A67"
+grayTextColor = "#4A5A67"
+
+# Typography
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500;600;700&display=swap"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+codeFontSize = "0.85rem"
+codeFontWeight = 400
+headingFontSizes = ["1.75rem", "1.25rem", "1.05rem", "0.95rem", "0.875rem", "0.8rem"]
+headingFontWeights = [600, 600, 600, 500, 500, 500]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 600
+linkUnderline = false
+
+# Shape, borders, and spacing
+baseRadius = "0.5rem"
+buttonRadius = "0.375rem"
+showWidgetBorder = true
+paddingTop = "1rem"
+paddingBottom = "2rem"
+
+# Dataframe chrome
+dataframeHeaderBackgroundColor = "#EEF2F5"
+dataframeHeaderTextColor = "#4A5A67"
+dataframeBorderColor = "#CBD5DC"
+
+# Chart palettes (sequential must be exactly 10 colors)
+chartCategoricalColors = [
+    "#164E63",
+    "#0F766E",
+    "#B45309",
+    "#64748B",
+    "#7C3AED",
+    "#BE185D",
+]
+chartSequentialColors = [
+    "#FBF6EE",
+    "#F5E9D3",
+    "#EDD4AB",
+    "#E4BA7C",
+    "#D89A4F",
+    "#CA7A32",
+    "#BA5B24",
+    "#A43F1E",
+    "#8B281B",
+    "#6F1915",
+]
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 address = "127.0.0.1"

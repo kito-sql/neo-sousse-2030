@@ -1,4 +1,8 @@
-"""Task 9b: generate the synthetic source files (data/source/*.csv).
+"""Task 9b: build the source files (data/source/*.csv).
+
+Real data (data/real, see src.fetch_real_data): PM2.5, daylight, district positions, distance,
+duration and path of the routes. The CO2 factors are published figures. Everything else is
+simulated: the city has no public data on its sensors, maintenance, citizens or vehicles.
 
 A few dirty rows are added on purpose so that the ETL has something to clean.
 Usage: uv run python -m src.generate_data
@@ -7,15 +11,17 @@ Usage: uv run python -m src.generate_data
 import math
 import random
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 
 SOURCE_DIR = Path("data/source")
+REAL_DIR = Path("data/real")
 DAYS = 60
 
-DISTRICTS = [  # id, name, latitude, longitude, pollution factor
+# Centre of each delegation in OpenStreetMap, then the simulated traffic factor.
+DISTRICTS = [  # id, name, latitude, longitude, traffic factor
     (1, "Sousse Medina", 35.8362, 10.6324, 1.3),
     (2, "Sousse Jawhara", 35.8279, 10.6121, 1.1),
     (3, "Sousse Riadh", 35.8046, 10.5960, 1.0),
@@ -46,8 +52,18 @@ CONSULTATIONS = [
 FIRST = ["Amine", "Ines", "Youssef", "Mariem", "Khalil", "Salma", "Omar", "Nour", "Rami", "Sarra"]
 LAST = ["Trabelsi", "Gharbi", "Jaziri", "Mansour", "Ayari", "Bouzid", "Chebbi", "Haddad"]
 MODES = ["walking", "cycling", "public_transport", "carpooling", "car"]
-# Assumed emissions in g CO2/km; the thermal vehicle is the comparison baseline.
-CO2_G_KM = {"thermal": 180, "hybrid": 110, "electric": 60, "hydrogen": 40}
+# Emissions in g CO2e/km for an average car, from the energy source to the wheel.
+# The thermal (petrol) car is the comparison baseline. Sources:
+# [1] UK government greenhouse gas conversion factors 2026: driving + fuel production
+# [2] Ember, through Our World in Data: electricity in Tunisia in 2025, g CO2e/kWh
+# [3] IEA, Global Hydrogen Review 2024: 10 to 12 kg CO2e per kg of hydrogen from natural gas
+# [4] Toyota Mirai: 0.79 to 0.89 kg of hydrogen per 100 km (WLTP), middle value
+CO2_G_KM = {
+    "thermal": 161.52 + 45.99,  # [1]
+    "hybrid": 129.61 + 33.15,  # [1]
+    "electric": 0.20358 * 560.29,  # kWh/km [1] x electricity [2]
+    "hydrogen": 0.0084 * 11_000,  # kg/km [4] x hydrogen [3]
+}
 COST_RANGE = {"predictive": (150, 400), "corrective": (300, 700), "curative": (700, 1500)}
 
 
@@ -57,46 +73,59 @@ def traffic_level(ts: datetime) -> float:
     return 0.1 + 0.9 * max(math.exp(-((hour - 8) ** 2) / 6), math.exp(-((hour - 18) ** 2) / 8))
 
 
-def reading_value(rng: random.Random, kind: str, ts: datetime, factor: float) -> float:
+def simulated_value(rng: random.Random, kind: str, ts: datetime, factor: float,
+                    is_day: int) -> float:
     hour = (ts.hour + 1) % 24
-    if kind == "air_quality":  # follows the traffic of the previous hour
-        return factor * (8 + 25 * traffic_level(ts - timedelta(hours=1))) * rng.uniform(0.8, 1.2)
     if kind == "traffic":
         return factor * 900 * traffic_level(ts) * rng.uniform(0.85, 1.15)
     if kind == "energy":
         return (40 + 60 * traffic_level(ts)) * rng.uniform(0.9, 1.1)
     if kind == "waste":  # filled during the day, emptied at 05:00
         return min(100, 4 * ((hour - 5) % 24) * rng.uniform(0.8, 1.1))
-    return (30 if hour >= 18 or hour < 6 else 2) * rng.uniform(0.9, 1.1)
+    return (2 if is_day else 30) * rng.uniform(0.9, 1.1)  # street lights on after sunset
 
 
-def generate(seed: int = 2026, end: datetime | None = None) -> dict[str, pd.DataFrame]:
+def read_real(name: str, column: str) -> dict[tuple[int, datetime], float]:
+    frame = pd.read_csv(REAL_DIR / f"{name}.csv", parse_dates=["ts"])
+    return {(d, ts.to_pydatetime()): value
+            for d, ts, value in zip(frame["district_id"], frame["ts"], frame[column], strict=True)}
+
+
+def generate(seed: int = 2026) -> dict[str, pd.DataFrame]:
     rng = random.Random(seed)
-    end = (end or datetime.now(UTC)).replace(minute=0, second=0, microsecond=0)
-    district = {d[0]: d for d in DISTRICTS}
+    pm25, daylight = read_real("air_quality", "pm2_5"), read_real("daylight", "is_day")
+    routes = {(r.origin_id, r.destination_id): r
+              for r in pd.read_csv(REAL_DIR / "routes.csv").itertuples()}
+    end = min(max(ts for _, ts in pm25), max(ts for _, ts in daylight))  # latest real hour
 
     def person() -> str:
         return f"{rng.choice(FIRST)} {rng.choice(LAST)}"
 
     sensors, readings = [], []
     for d_id, _, lat, lon, factor in DISTRICTS:
-        kinds = ("air_quality", "air_quality", "traffic", "energy", "waste", "lighting")
-        for n, kind in enumerate(kinds):
+        for kind, _, _ in SENSOR_TYPES:
             sensor_id = str(uuid.UUID(int=rng.getrandbits(128), version=4))
             status = rng.choices(["active", "maintenance", "out_of_service"], [80, 12, 8])[0]
-            if n == 0:
-                status = "active"  # every district keeps at least one working air sensor
+            if kind == "air_quality":
+                status = "active"  # one virtual station per district, always available
             installed = (end - timedelta(days=rng.randint(100, 900))).date()
+            # The air station is at the exact point used to download its data.
+            shift = 0 if kind == "air_quality" else 0.008
             sensors.append((sensor_id, kind, rng.randint(1, 3), d_id,
-                            round(lat + rng.uniform(-0.008, 0.008), 6),
-                            round(lon + rng.uniform(-0.008, 0.008), 6), status, installed))
+                            round(lat + rng.uniform(-shift, shift), 6),
+                            round(lon + rng.uniform(-shift, shift), 6), status, installed))
             # A sensor that is not active stopped measuring a few days ago.
             silent_hours = 0 if status == "active" else rng.randint(24, 120)
             for h in range(silent_hours, DAYS * 24):
                 ts = end - timedelta(hours=h)
-                value = reading_value(rng, kind, ts, factor)
-                if rng.random() < 0.0005:
-                    value *= 4  # real anomaly, to be found by the view a2_sensor_anomalies
+                if (d_id, ts) not in pm25 or (d_id, ts) not in daylight:
+                    continue
+                if kind == "air_quality":
+                    value = pm25[d_id, ts]  # real value, never modified
+                else:
+                    value = simulated_value(rng, kind, ts, factor, daylight[d_id, ts])
+                    if rng.random() < 0.0005:
+                        value *= 4  # simulated fault, to be found by a2_sensor_anomalies
                 readings.append((sensor_id, ts.isoformat(), round(value, 2)))
 
     technicians = [(i, person(), rng.choice(CERTIFICATIONS)) for i in range(1, 11)]
@@ -128,23 +157,23 @@ def generate(seed: int = 2026, end: datetime | None = None) -> dict[str, pd.Data
     vehicles = [(f"{200 + i} TU {1000 + 37 * i}", rng.choice(["shuttle", "waste_truck", "sweeper"]),
                  rng.choice(["electric", "electric", "hybrid", "hydrogen"])) for i in range(12)]
     trips, positions = [], []
+    parking = random.Random(seed + 1)
     for plate, _, energy in vehicles:
         for day in range(30):
             for slot in range(2):  # two trips a day, 12 h apart, so they never overlap
                 start = end - timedelta(days=day, hours=12 * slot + 2, minutes=rng.randint(0, 59))
-                origin, dest = (district[k] for k in rng.sample(sorted(district), 2))
-                km = 111 * math.hypot(origin[2] - dest[2], (origin[3] - dest[3]) * 0.81)
-                km *= rng.uniform(1.2, 1.6)  # roads are longer than a straight line
-                minutes = max(5, round(km / 25 * 60))
-                saved = km * (CO2_G_KM["thermal"] - CO2_G_KM[energy]) / 1000
-                trips.append((plate, start.isoformat(), origin[0], dest[0], minutes,
-                              round(saved, 3)))
-                for step in range(5):
-                    f = step / 4  # straight line plus a small GPS error
-                    lat = origin[2] + f * (dest[2] - origin[2]) + rng.uniform(-0.006, 0.006)
-                    lon = origin[3] + f * (dest[3] - origin[3]) + rng.uniform(-0.006, 0.006)
-                    positions.append((plate, (start + timedelta(minutes=minutes * f)).isoformat(),
-                                      round(lat, 6), round(lon, 6)))
+                route = routes[tuple(rng.sample([d[0] for d in DISTRICTS], 2))]
+                saved = route.distance_km * (CO2_G_KM["thermal"] - CO2_G_KM[energy]) / 1000
+                trips.append((plate, start.isoformat(), route.origin_id, route.destination_id,
+                              round(route.duration_min), round(saved, 3)))
+                points = [point.split() for point in route.points.split(";")]
+                for step, (lat, lon) in enumerate(points):
+                    ts = start + timedelta(minutes=route.duration_min * step / (len(points) - 1))
+                    # A trip starts and ends at an address near the centre of the district.
+                    shift = 0.006 if step in (0, len(points) - 1) else 0
+                    positions.append((plate, ts.isoformat(),
+                                      round(float(lat) + parking.uniform(-shift, shift), 6),
+                                      round(float(lon) + parking.uniform(-shift, shift), 6)))
 
     # Dirty rows: negative and missing values, unknown sensor, duplicates, one technician only.
     for s in sensors[:10]:

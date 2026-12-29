@@ -23,8 +23,30 @@ from src.db import connect, query  # noqa: E402
 
 OUT = ROOT / "rapport" / "graphiques"
 FONT = "Segoe UI, Arial, sans-serif"
-INK, GREY, GRID, AXIS = "#191919", "#555555", "#e7e7e7", "#c2c2c2"
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+# Coastal Civic Console palette (shared with dashboard.py & Typst reports)
+MARINE = "#164E63"
+TEAL = "#0F766E"
+AMBER = "#B45309"
+SLATE = "#64748B"
+SLATE_LIGHT = "#94A3B8"
+INK = "#14212B"
+GREY = "#4A5A67"
+GRID = "#E2E8F0"
+AXIS = "#CBD5DC"
+SURFACE = "#F6F8F9"
+MARINE_SOFT = "#EEF3F5"
+TEAL_SOFT = "#E6F4F1"
+AMBER_SOFT = "#FDF4E7"
+STROKE = "#3E5666"
+WHO_EXCEED = "#B91C1C"  # true WHO threshold exceedances / anomalies only
+# Warm sand -> amber -> brick crimson sequential scale (matches dashboard config.toml)
+PM25_SCALE = [
+    [0.00, "#FAF8F0"],
+    [0.22, "#F5DF98"],
+    [0.48, "#EEAF45"],
+    [0.74, "#D45F24"],
+    [1.00, "#8B1E1E"],
+]
 W, H = 1200, 675
 MAP = {"style": "carto-positron", "center": {"lat": 35.848, "lon": 10.61}, "zoom": 11.1}
 MAP_H = 900
@@ -34,9 +56,11 @@ MAP_LABELS = """() => {
   const box = sub.div.getBoundingClientRect();
   for (const d of g.layout.meta || []) {
     const at = sub.map.project([d.lon, d.lat]), e = document.createElement('div');
-    e.innerHTML = `<b>${d.name}</b><br>${d.value}`;
-    e.style = `position:absolute;top:${box.top + at.y - 26}px;font:19px/26px Segoe UI, Arial;`
-      + `color:#191919;background:#ffffffe6;border-radius:4px;padding:1px 7px;`
+    e.innerHTML = `<div style="font-weight:600;color:#14212B">${d.name}</div>`
+      + `<div style="color:#4A5A67;font-size:17px">${d.value}</div>`;
+    e.style = `position:absolute;top:${box.top + at.y - 26}px;font:18px/23px Segoe UI, Arial;`
+      + `background:#FFFFFF;border:1px solid #CBD5DC;border-radius:4px;`
+      + `padding:3px 9px;box-shadow:0 1px 3px rgba(20,33,43,0.10);`
       + (d.east ? `left:${box.left + at.x + 78}px`
                 : `text-align:right;right:${innerWidth - box.left - at.x + 78}px`);
     document.body.appendChild(e);
@@ -51,14 +75,14 @@ def text(x, y, s, size=19, color=INK, weight=400, anchor="start", extra=""):
             f'text-anchor="{anchor}" {extra}>{escape(s)}</text>')
 
 
-def rect(x, y, w, h, fill="#fff", stroke="#5b6b7f", r=6, sw=1.6):
+def rect(x, y, w, h, fill="#fff", stroke=STROKE, r=6, sw=1.5):
     return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" '
             f'stroke="{stroke}" stroke-width="{sw}"/>')
 
 
-def line(points, arrow=False, dash=False):
+def line(points, arrow=False, dash=False, stroke=STROKE):
     p = " ".join(f"{x},{y}" for x, y in points)
-    return (f'<polyline points="{p}" fill="none" stroke="#5b6b7f" stroke-width="2" '
+    return (f'<polyline points="{p}" fill="none" stroke="{stroke}" stroke-width="1.9" '
             f'{"marker-end=\"url(#a)\"" if arrow else ""} '
             f'{"stroke-dasharray=\"7 5\"" if dash else ""}/>')
 
@@ -68,14 +92,18 @@ def svg(w, h, title, body):
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
         f'font-family="{FONT}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" '
         f'markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" '
-        f'fill="#5b6b7f"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>'
-        + text(40, 48, title, 28, weight=600) + "".join(body) + "</svg>")
+        f'fill="{STROKE}"/></marker></defs><rect width="100%" height="100%" fill="#fff"/>'
+        f'<rect x="40" y="24" width="5" height="30" rx="2" fill="{MARINE}"/>'
+        + text(56, 48, title, 27, color=INK, weight=600)
+        + f'<line x1="40" y1="66" x2="{w - 40}" y2="66" stroke="{GRID}" stroke-width="1.5"/>'
+        + "".join(body) + "</svg>")
 
 
-def box(x, y, w, h, title, lines, fill="#eef4fc", tsize=22, lsize=18):
+def box(x, y, w, h, title, lines, fill=SURFACE, stroke=AXIS, tsize=22, lsize=18,
+        tcolor=INK):
     y0 = y + (h - 48 - 26 * len(lines)) / 2  # texte centré en hauteur
-    out = [rect(x, y, w, h, fill), text(x + w / 2, y0 + 28, title, tsize, weight=600,
-                                        anchor="middle")]
+    out = [rect(x, y, w, h, fill, stroke, sw=1.5),
+           text(x + w / 2, y0 + 28, title, tsize, color=tcolor, weight=600, anchor="middle")]
     out += [text(x + w / 2, y0 + 60 + 26 * i, s, lsize, GREY, anchor="middle")
             for i, s in enumerate(lines)]
     return "".join(out)
@@ -83,33 +111,67 @@ def box(x, y, w, h, title, lines, fill="#eef4fc", tsize=22, lsize=18):
 
 def architecture():
     b = [
-        box(40, 110, 290, 190, "1. Génération", ["Python (random, math)", "pandas",
-                                                 "", "src/generate_data.py"]),
+        box(40, 110, 290, 190, "1. Préparation", ["données réelles", "+ données simulées", "",
+                                                  "src/generate_data.py"],
+            fill=SURFACE, stroke=AXIS),
+        box(40, 380, 290, 120, "Sources réelles", ["Open-Meteo, OpenStreetMap",
+                                                   "src/fetch_real_data.py"],
+            fill=TEAL_SOFT, stroke=TEAL, tcolor=TEAL),
+        line([(185, 380), (185, 304)], True, stroke=TEAL),
         box(440, 110, 290, 190, "2. ETL", ["pandas (nettoyage)", "psycopg 3 (COPY)",
-                                           "", "src/etl.py"]),
-        rect(840, 80, 330, 440, "#f7f7f7", AXIS),
-        text(1005, 110, "Docker Compose", 18, GREY, 600, "middle"),
+                                           "", "src/etl.py"],
+            fill=SURFACE, stroke=AXIS),
+        rect(840, 82, 330, 438, SURFACE, AXIS, sw=1.4),
+        text(1005, 112, "Docker Compose", 17, MARINE, 600, "middle"),
         box(865, 130, 280, 190, "3. PostgreSQL 17", ["15 tables, contraintes",
-            "1 règle par trigger, 1 index", "", "sql/01_tables.sql"], "#dfeefd"),
-        box(865, 380, 280, 120, "7 vues SQL", ["q1 à q5, a1, a2", "sql/02_views.sql"], "#dfeefd"),
-        box(1280, 110, 290, 190, "4. Tableau de bord", ["Streamlit", "Plotly", "",
-                                                        "dashboard.py"]),
+            "1 règle par trigger, 1 index", "", "sql/01_tables.sql"],
+            fill=MARINE_SOFT, stroke=MARINE, tcolor=MARINE),
+        box(865, 380, 280, 120, "7 vues SQL", ["q1 à q5, a1, a2", "sql/02_views.sql"],
+            fill=MARINE_SOFT, stroke=MARINE, tcolor=MARINE),
+        box(1280, 110, 290, 190, "4. Tableau de bord", ["Streamlit", "Plotly, ECharts", "",
+                                                        "dashboard.py"],
+            fill=SURFACE, stroke=AXIS),
         box(1280, 345, 290, 175, "5. Rapport quotidien", ["Python, fichier Markdown", "",
-                                                          "src/daily_report.py"]),
+                                                          "src/daily_report.py"],
+            fill=SURFACE, stroke=AXIS),
         line([(330, 205), (436, 205)], True), text(383, 192, "CSV", 18, GREY, anchor="middle"),
         line([(730, 205), (861, 205)], True), text(783, 192, "COPY", 18, GREY, anchor="middle"),
         line([(1005, 320), (1005, 376)], True),
         line([(1170, 440), (1225, 440), (1225, 205), (1276, 205)], True),
         line([(1225, 440), (1276, 440)], True), text(1198, 428, "SQL", 18, GREY, anchor="middle"),
-        line([(585, 300), (585, 376)], True, True),
+        line([(585, 300), (585, 376)], True, True, stroke=AMBER),
         box(440, 380, 290, 120, "Lignes rejetées", ["avec le motif du rejet",
-                                                    "data/rejects.csv"], "#fdf1ea"),
-        rect(40, 580, 1530, 74, "#f7f7f7", AXIS),
+                                                    "data/rejects.csv"],
+            fill=AMBER_SOFT, stroke=AMBER, tcolor=AMBER),
+        rect(40, 580, 1530, 74, SURFACE, AXIS, sw=1.2),
         text(805, 625, "Outils de développement :  uv (dépendances)  ·  pytest (tests)  ·  "
              "Ruff (qualité du code)  ·  python-dotenv (configuration)  ·  Git (versions)",
-             20, anchor="middle"),
+             19, color=GREY, anchor="middle"),
     ]
     return svg(1610, 690, "Architecture de la plateforme Neo-Sousse 2030", b)
+
+
+ENGLISH = {  # version anglaise du schéma d'architecture, pour guide_en.typ
+    "Architecture de la plateforme Neo-Sousse 2030": "Neo-Sousse 2030 architecture",
+    "1. Préparation": "1. Preparation", "données réelles": "real data",
+    "+ données simulées": "+ simulated data", "Sources réelles": "Real sources",
+    "pandas (nettoyage)": "pandas (cleaning)",
+    "15 tables, contraintes": "15 tables, constraints",
+    "1 règle par trigger, 1 index": "1 trigger rule, 1 index", "7 vues SQL": "7 SQL views",
+    "q1 à q5, a1, a2": "q1 to q5, a1, a2", "4. Tableau de bord": "4. Dashboard",
+    "5. Rapport quotidien": "5. Daily report", "Python, fichier Markdown": "Python, Markdown file",
+    "Lignes rejetées": "Rejected rows", "avec le motif du rejet": "with the reason",
+    "Outils de développement :": "Development tools:", "(dépendances)": "(packages)",
+    "(qualité du code)": "(code quality)",
+}
+
+
+def architecture_en():
+    w, h, code = architecture()
+    for french, english in ENGLISH.items():
+        assert french in code, french
+        code = code.replace(french, english)
+    return w, h, code
 
 
 EW, EH, LH = 290, 42, 27  # entité : largeur, en-tête, ligne
@@ -144,14 +206,14 @@ def erd():
     def pill(cx, cy, s, sub=None):
         w = 10 * len(s) + 32
         h = 58 if sub else 38
-        out.append(rect(cx - w / 2, cy - h / 2, w, h, "#fff3d9", "#b98a1d", 19))
-        out.append(text(cx, cy + (0 if sub else 6), s, 19, anchor="middle"))
+        out.append(rect(cx - w / 2, cy - h / 2, w, h, AMBER_SOFT, AMBER, 19, sw=1.4))
+        out.append(text(cx, cy + (0 if sub else 6), s, 19, color=INK, anchor="middle"))
         if sub:
             out.append(text(cx, cy + 21, sub, 17, GREY, anchor="middle",
                             extra='font-style="italic"'))
 
     def card(cx, cy, s, anchor="middle"):
-        out.append(text(cx, cy, s, 18, "#9a3412", 600, anchor))
+        out.append(text(cx, cy, s, 18, AMBER, 600, anchor))
 
     def horizontal(c1, c2, y, name, left, right, sub=None):
         x1, x2 = x[c1] + EW, x[c2]
@@ -190,26 +252,31 @@ def erd():
     for name, (c, row, table, attrs, nkey, weak) in ent.items():
         X, Y, h = x[c], r[row], bottom[name] - r[row]
         if weak:
-            out.append(rect(X - 5, Y - 5, EW + 10, h + 10, "#fff", r=9))
-        out.append(rect(X, Y, EW, h))
+            out.append(rect(X - 5, Y - 5, EW + 10, h + 10, "#fff", stroke=STROKE, r=9, sw=1.3))
+        out.append(rect(X, Y, EW, h, "#fff", stroke=MARINE if not weak else STROKE, sw=1.5))
         out.append(f'<path d="M{X} {Y + EH}V{Y + 6}a6 6 0 0 1 6 -6H{X + EW - 6}a6 6 0 0 1 6 6'
-                   f'V{Y + EH}z" fill="#dfeefd" stroke="#5b6b7f" stroke-width="1.6"/>')
-        out.append(text(X + 12, Y + 28, name, 19, weight=700))
+                   f'V{Y + EH}z" fill="{MARINE_SOFT}" stroke="{MARINE if not weak else STROKE}"'
+                   f' stroke-width="1.5"/>')
+        out.append(text(X + 12, Y + 28, name, 19, color=MARINE, weight=700))
         out.append(text(X + EW - 10, Y + 28, table, 16, GREY, anchor="end"))
         for i, a in enumerate(attrs):
             key = i < nkey
-            out.append(text(X + 14, Y + EH + 25 + LH * i, a, 19, weight=600 if key else 400,
+            out.append(text(X + 14, Y + EH + 25 + LH * i, a, 19, color=INK,
+                            weight=600 if key else 400,
                             extra='text-decoration="underline"' if key else ""))
     X, Y = 1140, 95
-    out += [rect(X, Y, 840, 190, "#fafafa", AXIS), text(X + 20, Y + 32, "Légende", 20, weight=600),
-            text(X + 20, Y + 66, "clé", 19, weight=600, extra='text-decoration="underline"'),
+    out += [rect(X, Y, 840, 190, SURFACE, AXIS, sw=1.2),
+            text(X + 20, Y + 32, "Légende", 20, color=MARINE, weight=600),
+            text(X + 20, Y + 66, "clé", 19, color=INK, weight=600,
+                 extra='text-decoration="underline"'),
             text(X + 110, Y + 66, "identifiant de l'entité", 19),
-            rect(X + 20, Y + 82, 62, 28), rect(X + 24, Y + 86, 54, 20),
+            rect(X + 20, Y + 82, 62, 28, "#fff", STROKE),
+            rect(X + 24, Y + 86, 54, 20, "#fff", STROKE),
             text(X + 110, Y + 103, "entité faible : identifiée avec l'entité dont elle dépend", 19),
-            text(X + 20, Y + 138, "(min,max)", 18, "#9a3412", 600),
+            text(X + 20, Y + 138, "(min,max)", 18, AMBER, 600),
             text(X + 110, Y + 138, "nombre de participations de l'entité la plus proche", 19),
             text(X + 20, Y + 170, "Texte gris à droite du nom : table SQL (si le nom diffère).",
-                 19)]
+                 19, color=GREY)]
     return svg(2020, 1370, "Diagramme entité-association", out)
 
 
@@ -240,36 +307,41 @@ def dependencies():
             if rel:
                 out.append(text(x0, y + 18, rel, 18, GREY, 600))
                 y += 28
-            out += [rect(x0, y, kw, h, "#dfeefd"),
-                    text(x0 + kw / 2, y + h / 2 + 6, key, 19, weight=600, anchor="middle"),
+            out += [rect(x0, y, kw, h, MARINE_SOFT, MARINE, sw=1.4),
+                    text(x0 + kw / 2, y + h / 2 + 6, key, 19, color=MARINE, weight=600,
+                         anchor="middle"),
                     line([(x0 + kw, y + h / 2), (x0 + kw + 76, y + h / 2)], True),
-                    rect(x0 + kw + 80, y, vw, h)]
-            out += [text(x0 + kw + 94, y + 29 + 27 * i, d, 19) for i, d in enumerate(deps)]
+                    rect(x0 + kw + 80, y, vw, h, "#fff", AXIS, sw=1.4)]
+            out += [text(x0 + kw + 94, y + 29 + 27 * i, d, 19, color=INK)
+                    for i, d in enumerate(deps)]
             y += h + 20
-    out += [rect(850, 775, 750, 100, "#fafafa", AXIS),
-            text(870, 808, "Boîte bleue : partie gauche (clé candidate). Flèche : « détermine ».",
-                 19),
-            text(870, 836, "citizen_mobility et participation n'ont aucune dépendance non", 19),
-            text(870, 862, "triviale : tous leurs attributs forment la clé.", 19)]
+    out += [rect(850, 775, 750, 100, SURFACE, AXIS, sw=1.2),
+            text(870, 808, "Boîte marine : partie gauche (clé candidate). Flèche : « détermine ».",
+                 19, color=INK),
+            text(870, 836, "citizen_mobility et participation n'ont aucune dépendance non", 19,
+                 color=GREY),
+            text(870, 862, "triviale : tous leurs attributs forment la clé.", 19, color=GREY)]
     return svg(1640, 910, "Dépendances fonctionnelles de chaque relation", out)
 
 
 def bcnf():
     b = [
         box(420, 85, 760, 105, "R (sensor_id, ts, value, type_code, measure, unit)",
-            ["clé : (sensor_id, ts), pas en BCNF"], "#fdf1ea", 23, 19),
+            ["clé : (sensor_id, ts), pas en BCNF"], AMBER_SOFT, AMBER, 23, 19, tcolor=AMBER),
         line([(620, 190), (300, 286)], True), line([(980, 190), (1130, 286)], True),
-        text(800, 246, "Étape 1 : type_code → measure, unit", 20, weight=600, anchor="middle"),
+        text(800, 246, "Étape 1 : type_code → measure, unit", 20, color=INK, weight=600,
+             anchor="middle"),
         box(60, 290, 480, 105, "R1 (type_code, measure, unit)", ["table sensor_type, en BCNF"],
-            "#e3f6ec", 22, 19),
+            TEAL_SOFT, TEAL, 22, 19, tcolor=TEAL),
         box(860, 290, 540, 105, "R' (sensor_id, ts, value, type_code)", ["pas encore en BCNF"],
-            "#fdf1ea", 22, 19),
+            AMBER_SOFT, AMBER, 22, 19, tcolor=AMBER),
         line([(1000, 395), (800, 491)], True), line([(1260, 395), (1340, 491)], True),
-        text(1120, 451, "Étape 2 : sensor_id → type_code", 20, weight=600, anchor="middle"),
+        text(1120, 451, "Étape 2 : sensor_id → type_code", 20, color=INK, weight=600,
+             anchor="middle"),
         box(560, 495, 430, 105, "R2 (sensor_id, type_code)", ["table sensor, en BCNF"],
-            "#e3f6ec", 22, 19),
+            TEAL_SOFT, TEAL, 22, 19, tcolor=TEAL),
         box(1130, 495, 430, 105, "R3 (sensor_id, ts, value)", ["table sensor_reading, en BCNF"],
-            "#e3f6ec", 22, 19),
+            TEAL_SOFT, TEAL, 22, 19, tcolor=TEAL),
     ]
     return svg(1610, 640, "Décomposition en BCNF de la relation des mesures", b)
 
@@ -278,20 +350,47 @@ def etl(loaded, rejected):
     f = lambda n: f"{n:,}".replace(",", " ")  # noqa: E731
     b = [
         box(40, 100, 310, 200, "Extraction", ["pandas.read_csv", "15 fichiers CSV",
-                                              f"{f(loaded + rejected)} lignes lues"]),
+                                              f"{f(loaded + rejected)} lignes lues"],
+            SURFACE, AXIS),
         box(470, 100, 480, 200, "Transformation", ["doublons, capteurs inconnus", "valeurs "
-            "manquantes ou négatives", "interventions sans validateur", "e-mails en minuscules"]),
+            "manquantes ou négatives", "interventions sans validateur", "e-mails en minuscules"],
+            SURFACE, AXIS),
         box(1070, 100, 430, 200, "Chargement", ["une seule transaction", "TRUNCATE puis COPY",
                                                 "ANALYZE", f"{f(loaded)} lignes chargées"],
-            "#dfeefd"),
+            MARINE_SOFT, MARINE, tcolor=MARINE),
         line([(350, 200), (466, 200)], True), line([(950, 200), (1066, 200)], True),
-        line([(710, 300), (710, 386)], True, True),
-        box(470, 390, 480, 105, "Rejets", [f"{rejected} lignes, data/rejects.csv"], "#fdf1ea"),
-        line([(1285, 300), (1285, 386)], True, True),
+        line([(710, 300), (710, 386)], True, True, stroke=AMBER),
+        box(470, 390, 480, 105, "Rejets", [f"{rejected} lignes, data/rejects.csv"],
+            AMBER_SOFT, AMBER, tcolor=AMBER),
+        line([(1285, 300), (1285, 386)], True, True, stroke=SLATE),
         box(1070, 390, 430, 105, "En cas d'erreur", ["les anciennes données sont gardées"],
-            "#f7f7f7"),
+            SURFACE, AXIS),
     ]
     return svg(1540, 530, "Étapes du traitement ETL", b)
+
+
+AIR = "PM2.5 : CAMS (Copernicus), via Open-Meteo.com, CC BY 4.0"
+CO2 = ("CO₂ : gouvernement britannique 2026, Ember / Our World in Data, AIE, Toyota ; "
+       "routes : © OpenStreetMap, OSRM ; trajets simulés")
+SOURCES = {  # écrite en bas de chaque graphique
+    "06": AIR + " ; positions : © OpenStreetMap", "07": AIR, "08": AIR + " ; seuil : OMS 2021",
+    "09": "données simulées par le projet", "10": AIR + " ; trafic : simulé",
+    "11": AIR + " ; trafic : simulé", "12": AIR, "13": "données simulées par le projet",
+    "14": "données simulées par le projet, personnes fictives",
+    "15": "trajets simulés ; arrondissements et routes : © OpenStreetMap, OSRM",
+    "16": CO2, "17": CO2, "18": "mesures de temps faites par le projet (EXPLAIN ANALYZE)",
+    "19": AIR + " ; seuil : OMS 2021",
+}
+
+
+def add_source(fig, source):
+    """Agrandit la figure et écrit la source en bas à gauche."""
+    margin, height = fig.layout.margin, fig.layout.height + 36
+    bottom = margin.b + 36
+    fig.update_layout(height=height, margin_b=bottom, title_y=1 - 30 / height)
+    fig.add_annotation(text=f"Source : {source}", showarrow=False, xref="paper", yref="paper",
+                       x=0, y=0, xanchor="left", yanchor="bottom", xshift=24 - margin.l,
+                       yshift=8 - bottom, font={"size": 16, "color": GREY})
 
 
 # --- Graphiques (Plotly) -------------------------------------------------------------
@@ -317,13 +416,13 @@ def fr(v, n=1):
     return f"{v:,.{n}f}".replace(",", " ").replace(".", ",")
 
 
-def bars(labels, values, n=1, unit="", horizontal=False, color=BLUE):
+def bars(labels, values, n=1, unit="", horizontal=False, color=MARINE):
     t = [fr(v, n) + unit for v in values]
     kw = {"x": values, "y": labels, "orientation": "h"} if horizontal else {"x": labels,
                                                                             "y": values}
     fig = go.Figure(go.Bar(**kw, text=t, textposition="outside", cliponaxis=False,
-                            marker={"color": color, "cornerradius": 4},
-                            textfont={"size": 20, "color": INK}))
+                            marker={"color": color, "cornerradius": 3},
+                            textfont={"size": 19, "color": INK}))
     # pas de grille le long des catégories
     fig.update_layout(meta="h" if horizontal else "v")
     return fig
@@ -339,14 +438,16 @@ def charts():
         FROM sensor_reading r JOIN sensor s USING (sensor_id) JOIN district d USING (district_id)
         WHERE s.type_code = 'air_quality' AND r.ts > {last} - INTERVAL '7 days'
         GROUP BY d.name, s.sensor_id""")
-    fig = px.density_map(p, lat="latitude", lon="longitude", z="pm25", radius=85, opacity=0.85,
-                         range_color=(0, 30),  # à partir de 0 : aucune zone ne disparaît
-                         color_continuous_scale="YlOrRd")
+    fig = px.density_map(p, lat="latitude", lon="longitude", z="pm25", radius=85, opacity=0.86,
+                         range_color=(0, 12),  # à partir de 0 : aucune zone ne disparaît
+                         color_continuous_scale=PM25_SCALE)
     style(fig, "Carte thermique de la pollution",
-          f"PM2.5 moyen de chaque capteur d'air (points), 7 jours jusqu'au {until}", height=MAP_H,
+          f"PM2.5 moyen de chaque arrondissement (points), 7 jours jusqu'au {until}", height=MAP_H,
           l=25, r=25, b=25)
     fig.add_trace(go.Scattermap(lat=p["latitude"], lon=p["longitude"], mode="markers", below="",
-                                marker={"size": 8, "color": INK}, showlegend=False))
+                                marker={"size": 11, "color": "#FFFFFF"}, showlegend=False))
+    fig.add_trace(go.Scattermap(lat=p["latitude"], lon=p["longitude"], mode="markers", below="",
+                                marker={"size": 7, "color": INK}, showlegend=False))
     # La couleur mélange les capteurs voisins : la vraie moyenne est écrite à côté de la zone.
     zones = query(f"""SELECT d.name, d.latitude, d.longitude, avg(r.value) AS pm25
         FROM sensor_reading r JOIN sensor s USING (sensor_id) JOIN district d USING (district_id)
@@ -355,8 +456,11 @@ def charts():
     fig.update_layout(map=MAP, meta=[
         {"lon": z.longitude, "lat": z.latitude, "name": z.name, "value": f"{fr(z.pm25)} µg/m³",
          "east": z.name in ("Sousse Medina", "Sidi Abdelhamid")} for z in zones.itertuples()],
-        coloraxis_colorbar={"title": "Intensité", "thickness": 22, "tickvals": [1, 29],
-                            "ticktext": ["faible", "forte"]})
+        coloraxis_colorbar={"title": {"text": "µg/m³", "font": {"size": 18, "color": INK}},
+                            "thickness": 18, "tickvals": [0.4, 6.0, 11.6],
+                            "ticktext": ["faible (0)", "6", "forte (12)"],
+                            "tickfont": {"size": 16, "color": GREY},
+                            "outlinecolor": AXIS, "outlinewidth": 1})
     figs["06_carte_thermique_pollution"] = fig
 
     h = query(f"""SELECT d.name, extract(hour FROM r.ts)::int AS hour, avg(r.value) AS pm25
@@ -365,8 +469,11 @@ def charts():
         GROUP BY 1, 2""").pivot(index="name", columns="hour", values="pm25")
     h = h.loc[h.mean(axis=1).sort_values().index]
     fig = go.Figure(go.Heatmap(z=h.values, x=list(h.columns), y=list(h.index), xgap=2, ygap=2,
-                               colorscale="YlOrRd",
-                               colorbar={"title": "µg/m³", "thickness": 22}))
+                               colorscale=PM25_SCALE,
+                               colorbar={"title": {"text": "µg/m³", "font": {"size": 18,
+                                         "color": INK}}, "thickness": 18,
+                                         "tickfont": {"size": 16, "color": GREY},
+                                         "outlinecolor": AXIS, "outlinewidth": 1}))
     style(fig, "PM2.5 moyen selon l'heure de la journée",
           f"Moyenne par arrondissement, 7 jours jusqu'au {until}", "Heure (Tunis)", l=190)
     fig.update_xaxes(tickvals=list(range(0, 24, 2)), ticktext=[f"{i} h" for i in range(0, 24, 2)],
@@ -380,17 +487,17 @@ def charts():
           f"PM2.5 moyen, jusqu'au {day:%d/%m/%Y à %H h}", "PM2.5 moyen (µg/m³)", l=190, t=145)
     fig.update_traces(textposition="inside", insidetextanchor="start", textfont_color="#fff",
                       textangle=0)
-    fig.add_vline(x=15, line={"color": GREY, "width": 2, "dash": "6px,4px"},
-                  annotation={"text": "Seuil OMS sur 24 h : 15", "font": {"size": 18,
-                              "color": GREY}, "yanchor": "bottom", "y": 1.0, "x": 15,
+    fig.add_vline(x=15, line={"color": AMBER, "width": 2, "dash": "6px,4px"},
+                  annotation={"text": "Seuil OMS sur 24 h : 15", "font": {"size": 17,
+                              "color": AMBER}, "yanchor": "bottom", "y": 1.0, "x": 15,
                               "xanchor": "center"})
-    fig.update_xaxes(range=[0, 32])
+    fig.update_xaxes(range=[0, 17])
     figs["08_zones_les_plus_polluees"] = fig
 
     q = query("SELECT * FROM q2_sensor_availability").iloc[::-1]
     fig = bars(q["district"], q["availability_pct"].astype(float), unit=" %", horizontal=True)
     style(fig, "Disponibilité des capteurs par arrondissement",
-          "Part des capteurs actifs, sur 6 capteurs par arrondissement",
+          "Part des capteurs actifs, sur 5 capteurs par arrondissement",
           "Capteurs actifs (%)", l=190)
     fig.update_xaxes(range=[0, 112], tickvals=[0, 20, 40, 60, 80, 100])
     figs["09_disponibilite_capteurs"] = fig
@@ -401,11 +508,11 @@ def charts():
         index="hour", columns="type_code", values="v")
     q = 100 * q / q.max()
     fig = go.Figure()
-    for col, name, c in (("traffic", "Trafic", BLUE), ("air_quality", "PM2.5", ORANGE)):
+    for col, name, c in (("traffic", "Trafic", MARINE), ("air_quality", "PM2.5", AMBER)):
         fig.add_trace(go.Scatter(x=q.index, y=q[col], name=name, mode="lines+markers",
-                                 line={"color": c, "width": 3}, marker={"size": 9}))
+                                 line={"color": c, "width": 3}, marker={"size": 8.5}))
     style(fig, "Trafic et pollution au cours d'une journée moyenne",
-          "Toute la ville, 60 jours ; 100 = heure la plus forte de chaque série",
+          "60 jours ; trafic simulé, PM2.5 réel ; 100 = heure la plus forte de chaque série",
           "Heure (Tunis)", "Indice (maximum = 100)")
     fig.update_layout(legend={"orientation": "h", "x": 1, "xanchor": "right", "y": 1.09,
                               "font": {"size": 20}})
@@ -416,10 +523,10 @@ def charts():
 
     q = query("SELECT * FROM a1_traffic_pollution_lag").astype(float)
     fig = bars([f"{int(i)} h" for i in q["lag_hours"]], q["correlation"], 2,
-               color=[BLUE if v == q["correlation"].max() else "#9dc8f7"
+               color=[MARINE if v == q["correlation"].max() else SLATE_LIGHT
                       for v in q["correlation"]])
     style(fig, "Corrélation entre le trafic et la pollution selon le décalage",
-          "Coefficient de Pearson ; 1 = lien parfait, 0 = aucun lien linéaire",
+          "Trafic simulé, PM2.5 réel ; 1 = lien parfait, 0 = aucun lien linéaire",
           "Décalage entre le trafic et la mesure de PM2.5", "Corrélation")
     fig.update_xaxes(showgrid=False)
     fig.update_yaxes(range=[0, 1.05], tickformat=".1f")
@@ -436,18 +543,18 @@ def charts():
     local = q["ts"].dt.tz_localize(None)
     fig = go.Figure([
         go.Scatter(x=local, y=q["usual"], name="Moyenne habituelle à la même heure",
-                   line={"color": "#9a9a9a", "width": 2.5}),
-        go.Scatter(x=local, y=q["value"], name="Valeur mesurée",
-                   line={"color": BLUE, "width": 3})])
+                   line={"color": SLATE_LIGHT, "width": 2.4}),
+        go.Scatter(x=local, y=q["value"], name="Valeur du jour",
+                   line={"color": MARINE, "width": 3})])
     at = a.ts.replace(tzinfo=None)
     fig.add_trace(go.Scatter(x=[at], y=[float(a.value)], mode="markers", showlegend=False,
-                             marker={"size": 16, "color": "#dc3c3d",
+                             marker={"size": 15, "color": WHO_EXCEED,
                                      "line": {"color": "#fff", "width": 2}}))
     fig.add_annotation(x=at, y=float(a.value), ax=95, ay=-28, showarrow=True, arrowcolor=GREY,
-                       xanchor="left", font={"size": 19},
-                       text=f"Anomalie : {fr(float(a.value))} µg/m³ (z = {fr(float(a.z_score))})")
-    style(fig, "Exemple de mesure anormale détectée",
-          f"Capteur de qualité de l'air, {a.district}", None, "PM2.5 (µg/m³)", t=150)
+                       xanchor="left", font={"size": 18, "color": INK},
+                       text=f"Pic : {fr(float(a.value))} µg/m³ (z = {fr(float(a.z_score))})")
+    style(fig, "Épisode de pollution détecté par la vue a2",
+          f"PM2.5 réel (modèle CAMS), {a.district}", None, "PM2.5 (µg/m³)", t=150)
     fig.update_layout(legend={"orientation": "h", "x": 0, "y": 1.1, "font": {"size": 19}})
     fig.update_xaxes(tickformat="%d/%m<br>%H h", dtick=12 * 3600 * 1000, showgrid=False)
     fig.update_yaxes(rangemode="tozero", range=[0, 1.18 * float(a.value)])
@@ -476,48 +583,70 @@ def charts():
                  longitude FROM vehicle_position JOIN vehicle USING (license_plate)
                  ORDER BY license_plate, ts DESC""")
     fig = go.Figure()
-    for kind, name, c in (("shuttle", "Navette", BLUE), ("waste_truck", "Camion-benne", ORANGE),
-                          ("sweeper", "Balayeuse", AQUA)):
+    for kind, name, c in (("shuttle", "Navette", MARINE), ("waste_truck", "Camion-benne", AMBER),
+                          ("sweeper", "Balayeuse", TEAL)):
         s = q[q["vehicle_type"] == kind]
-        for size, color, show in ((22, "#ffffff", False), (17, c, True)):
+        for size, color, show in ((22, "#ffffff", False), (16, c, True)):
             fig.add_trace(go.Scattermap(lat=s["latitude"], lon=s["longitude"], mode="markers",
                                         marker={"size": size, "color": color},
                                         name=f"{name} ({len(s)})", showlegend=show))
     style(fig, "Dernière position connue des véhicules autonomes",
           f"{len(q)} véhicules, données jusqu'au {until}", height=MAP_H, l=25, r=25, b=25)
     fig.update_layout(map=MAP, legend={"x": 0.985, "xanchor": "right", "y": 0.98,
-                      "bgcolor": "#ffffff", "font": {"size": 20}, "itemsizing": "constant"})
+                      "bgcolor": "rgba(255,255,255,0.95)", "bordercolor": AXIS,
+                      "borderwidth": 1, "font": {"size": 19, "color": INK},
+                      "itemsizing": "constant"})
     figs["15_positions_vehicules"] = fig
 
-    q = query("SELECT * FROM q5_top_trips LIMIT 10").iloc[::-1]
-    fig = bars([f"{r.license_plate}, {r.started_at:%d/%m %H:%M}<br>{r.origin} → {r.destination}"
-                for r in q.itertuples()], q["co2_saved_kg"].astype(float), 2, horizontal=True)
-    style(fig, "Les 10 trajets qui économisent le plus de CO₂",
-          "Par rapport à un véhicule thermique, 30 derniers jours", "CO₂ économisé (kg)",
-          height=850, l=300)
-    fig.update_yaxes(tickfont_size=17)
-    fig.update_xaxes(range=[0, 3.5])
+    q = query("""SELECT origin, destination, max(co2_saved_kg)::float AS v FROM q5_top_trips
+                 GROUP BY 1, 2 ORDER BY v DESC, origin LIMIT 10""").iloc[::-1]
+    fig = bars([f"{r.origin} → {r.destination}" for r in q.itertuples()], q["v"], 2,
+               horizontal=True, color=TEAL)
+    style(fig, "Les 10 liaisons où un trajet économise le plus de CO₂",
+          "Meilleur trajet de chaque liaison, par rapport à une voiture à essence, 30 jours",
+          "CO₂ économisé (kg)", height=750, l=340)
+    fig.update_xaxes(range=[0, 2.4])
     figs["16_trajets_co2"] = fig
 
     q = query("""SELECT energy, count(*) AS n, avg(co2_saved_kg)::float AS v
                  FROM trip JOIN vehicle USING (license_plate) GROUP BY 1 ORDER BY v DESC""")
     fr_energy = {"electric": "Électrique", "hybrid": "Hybride", "hydrogen": "Hydrogène"}
     fig = bars([f"{fr_energy[r.energy]}<br><span style='color:{GREY}'>{r.n} trajets</span>"
-                for r in q.itertuples()], q["v"], 2, " kg")
+                for r in q.itertuples()], q["v"], 2, " kg", color=TEAL)
     style(fig, "CO₂ économisé par trajet selon l'énergie du véhicule",
           "Moyenne par trajet, 30 derniers jours", None, "CO₂ économisé (kg par trajet)")
     fig.update_xaxes(showgrid=False)
-    fig.update_yaxes(range=[0, 1.5], tickformat=".1f")
+    fig.update_yaxes(range=[0, 1.3], tickformat=".1f")
     figs["17_co2_par_energie"] = fig
 
     b = json.loads((Path(__file__).parent / "mesures.json").read_text())
     fig = bars(["Avec l'index", "Sans index"], [b["q1_polluted_zones"], b["q1_noindex"]], 2,
-               " ms", horizontal=True)
+               " ms", horizontal=True, color=[MARINE, SLATE_LIGHT])
     style(fig, "Effet de l'index sur la requête Q1 (zones polluées)",
-          "Temps d'exécution, meilleur de 9 essais, 51 428 mesures", "Temps (ms)",
+          "Temps d'exécution, meilleur de 9 essais, 42 614 mesures", "Temps (ms)",
           height=420, l=170)
-    fig.update_xaxes(range=[0, 7])
+    fig.update_xaxes(range=[0, 5])
     figs["18_performance_index"] = fig
+
+    q = query("""SELECT day, max(mean)::float AS v FROM (
+                   SELECT r.ts::date AS day, s.district_id, avg(r.value) AS mean
+                   FROM sensor_reading r JOIN sensor s USING (sensor_id)
+                   WHERE s.type_code = 'air_quality'
+                   GROUP BY 1, 2 HAVING count(*) = 24) x GROUP BY 1 ORDER BY 1""")
+    fig = go.Figure(go.Bar(x=q["day"], y=q["v"],
+                           marker={"color": [WHO_EXCEED if v > 15 else MARINE for v in q["v"]],
+                                   "cornerradius": 2}))
+    fig.add_hline(y=15, line={"color": AMBER, "width": 2, "dash": "6px,4px"},
+                  annotation={"text": "Seuil OMS sur 24 h : 15", "x": 0, "xanchor": "left",
+                              "yanchor": "bottom", "font": {"size": 17, "color": AMBER}})
+    style(fig, "PM2.5 moyen de chaque jour, arrondissement le plus pollué",
+          f"{len(q)} jours complets ; en rouge, les jours au-dessus du seuil", None,
+          "PM2.5 moyen (µg/m³)")
+    fig.update_layout(bargap=0.2)
+    fig.update_xaxes(tickformat="%d/%m", dtick=7 * 24 * 3600 * 1000, showgrid=False)
+    figs["19_pm25_par_jour"] = fig
+    for name, fig in figs.items():
+        add_source(fig, SOURCES[name[:2]])
     return figs
 
 
@@ -545,7 +674,8 @@ if __name__ == "__main__":
     from src.etl import TABLES, extract, transform
     clean, rejects = transform(extract())
     diagrams = {
-        "01_architecture": architecture(), "02_diagramme_entite_association": erd(),
+        "01_architecture": architecture(), "01_architecture_en": architecture_en(),
+        "02_diagramme_entite_association": erd(),
         "03_dependances_fonctionnelles": dependencies(), "04_decomposition_bcnf": bcnf(),
         "05_etapes_etl": etl(sum(len(clean[t]) for t in TABLES), len(rejects)),
     }
