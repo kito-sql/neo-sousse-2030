@@ -1,35 +1,20 @@
 services:
   db:
-    image: ${TIMESCALE_IMAGE:-timescale/timescaledb:2.19.3-pg16}
-    container_name: neosousse-db
-    restart: unless-stopped
+    image: postgres:17-bookworm
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-neosousse}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ns_pg_super_dev_2026}
-      TZ: UTC
-      PGTZ: UTC
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    command: ["postgres", "-c", "timezone=Africa/Tunis"]
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-neosousse}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-    command:
-      - "postgres"
-      - "-c"
-      - "max_connections=100"
-      - "-c"
-      - "shared_buffers=256MB"
-      - "-c"
-      - "work_mem=16MB"
-      - "-c"
-      - "timezone=UTC"
+      - ./sql:/docker-entrypoint-initdb.d:ro  # creates tables and views on first start
+    healthcheck:  # over TCP: the server used during initialisation only listens on a socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 30
 
 volumes:
   pgdata:
-    name: neosousse_pgdata

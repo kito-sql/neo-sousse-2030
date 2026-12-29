@@ -18,9 +18,8 @@ build/
 .env.local
 .env.*.local
 
-# Generated data & report artifacts (reproducible via scripts/bootstrap.py)
-data/raw/
-data/reports/
+# Generated data and reports
+data/
 *.log
 
 # Docker / OS / IDE
