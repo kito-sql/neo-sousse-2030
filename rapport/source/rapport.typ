@@ -150,6 +150,35 @@
   outline(title: [Table des matières], depth: 2, indent: 1.2em)
 }
 
+#heading(level: 1, numbering: none)[Abréviations]
+
+Les abréviations utilisées dans ce rapport et dans ses graphiques sont expliquées ici.
+
+#tab((0.8fr, 3.2fr), [Signification des abréviations],
+  e(([Abréviation], [Signification])),
+  [1FN, 2FN, 3FN], [Première, deuxième et troisième formes normales],
+  [AIE], [Agence internationale de l'énergie],
+  [API], [_Application Programming Interface_ : service auquel un programme peut demander des données],
+  [BCNF], [_Boyce-Codd Normal Form_, forme normale de Boyce-Codd : règle qui évite les répétitions dans une base],
+  [CAMS], [_Copernicus Atmosphere Monitoring Service_, service européen de surveillance de l'atmosphère],
+  [CC BY 4.0], [Licence _Creative Commons Attribution_ 4.0 : usage libre si la source est citée],
+  [CO₂, CO₂e], [Dioxyde de carbone ; équivalent en dioxyde de carbone],
+  [CSV], [_Comma-Separated Values_ : fichier texte contenant un tableau],
+  [ETL], [_Extract, Transform, Load_ : extraire, nettoyer et charger les données],
+  [HTML], [_HyperText Markup Language_, langage des pages web],
+  [IA ; IA2], [Intelligence artificielle ; nom de la section d'études],
+  [JSON], [_JavaScript Object Notation_ : format de texte pour échanger des données],
+  [kg, kWh, ms], [Kilogramme, kilowattheure, milliseconde],
+  [ODbL], [_Open Database License_, licence des données d'OpenStreetMap],
+  [OMS], [Organisation mondiale de la santé],
+  [OSRM], [_Open Source Routing Machine_, calculateur d'itinéraires routiers],
+  [PM2.5], [Particules fines dans l'air, de moins de 2,5 micromètres],
+  [PNG, PDF], [_Portable Network Graphics_, format d'image ; _Portable Document Format_, format de document],
+  [SQL], [_Structured Query Language_, langage pour interroger une base de données],
+  [TND], [Dinar tunisien],
+  [UUID], [_Universally Unique Identifier_, identifiant unique],
+  [µg/m³], [Microgramme par mètre cube d'air])
+
 = Introduction
 
 == Contexte
@@ -179,10 +208,10 @@ Deux analyses ont été ajoutées : le lien entre le trafic et la pollution, et 
   [Base de données], [15 tables, toutes en BCNF, et 7 vues SQL],
   [Données], [48 148 lignes chargées, dont 42 614 mesures sur 60 jours (8 640 valeurs réelles de PM2.5)],
   [Qualité], [43 lignes incorrectes détectées et rejetées par l'ETL],
-  [Interface], [Un tableau de bord avec 4 indicateurs, 5 onglets et un menu de filtres],
+  [Interface], [Un tableau de bord avec 4 indicateurs, 6 onglets et un menu de filtres],
   [Performance], [Les cinq questions métiers sont calculées en moins de 1 ms],
   [Qualité de l'air], [2 jours sur 59 au-dessus du seuil de l'OMS, et en moyenne un pic vers 20 h],
-  [Tests], [14 tests automatiques, tous réussis])
+  [Tests], [16 tests automatiques, tous réussis])
 
 #note[*Important.* Le projet n'a *aucun capteur physique*. Il mélange des données *réelles* et des données *simulées*. La pollution #ref-n(1), les arrondissements et les routes #ref-n(3, 4) et les facteurs de CO₂ #ref-n(5, 6, 7, 8) viennent de sources publiques. Les autres capteurs, la maintenance, les citoyens et les véhicules sont simulés, car aucune donnée publique n'a été trouvée pour Sousse. Le détail est donné plus loin (@donnees).]
 
@@ -214,7 +243,7 @@ Le tableau de bord ne lit jamais les fichiers CSV. Il interroge seulement la bas
   [`src/db.py`], [Connexion à la base, partagée par tous les programmes],
   [`src/daily_report.py`], [Rapport quotidien de qualité de l'air],
   [`dashboard.py`], [Tableau de bord interactif],
-  [`tests/test_project.py`], [Tests automatiques],
+  [`tests/`], [Tests automatiques],
   [`docker-compose.yml`], [Démarrage de PostgreSQL])
 
 = Technologies utilisées
@@ -232,7 +261,7 @@ Ce chapitre présente chaque outil : ce qu'il fait, où il est utilisé et pourq
   [Open-Meteo, OSRM], [--], [Fournir les données réelles : air, jour et nuit, itinéraires],
   [Streamlit], [1.69], [Créer la page web du tableau de bord],
   [Plotly], [7.2], [Cartes géographiques du tableau de bord et figures du rapport],
-  [ECharts (intégré)], [via Streamlit], [Matrice horaire, barres, tendances et seuils SLA],
+  [ECharts (intégré)], [via Streamlit], [Matrice horaire, barres, tendances et objectifs],
   [python-dotenv], [1.2], [Lire le mot de passe dans un fichier `.env` privé],
   [uv], [--], [Installer les bibliothèques Python avec des versions fixes],
   [pytest], [9.2], [Exécuter les tests],
@@ -276,7 +305,7 @@ Les réponses arrivent au format JSON. Le programme garde les 60 derniers jours,
   e(([Fonction], [Type de graphique], [Utilisation])),
   [`px.density_map` + `go.Scattermap`], [Carte thermique et points], [PM2.5 (échelle fixe 0--35 µg/m³)],
   [`px.scatter_map`], [Carte de points], [Dernière position des véhicules],
-  [`st.echarts_chart`], [Matrice, barres, courbes], [PM2.5 horaire, décalage, SLA, coûts, citoyens, CO₂])
+  [`st.echarts_chart`], [Matrice, barres, courbes], [PM2.5 par heure, décalage, disponibilité, coûts, citoyens, CO₂])
 
 == Qualité : uv, pytest et Ruff
 
@@ -537,7 +566,7 @@ Le chargement se fait dans *une seule transaction*. En cas d'erreur, PostgreSQL 
 
 == Rapport quotidien automatique
 
-Le programme `daily_report.py` calcule, pour le dernier jour complet, la moyenne et le pic de PM2.5 de chaque arrondissement. Il compare la moyenne au seuil de l'OMS (15 µg/m³ sur 24 heures) #ref-n(9) et compte les mesures anormales. Le résultat est un fichier Markdown. Avec l'option `--schedule`, le rapport est produit chaque jour à 7 h, tant que le programme reste ouvert.
+Le programme `daily_report.py` écrit un rapport en français et un autre en anglais. Il calcule, pour le dernier jour complet, la moyenne et le pic de PM2.5 de chaque arrondissement. Il compare la moyenne au seuil de l'OMS (15 µg/m³ sur 24 heures) #ref-n(9) et compte les mesures anormales. Le résultat est un fichier Markdown. Avec l'option `--schedule`, le rapport est produit chaque jour à 7 h, tant que le programme reste ouvert.
 
 #tab((1.6fr, 1fr, 0.8fr, 1.2fr), [Extrait du rapport du 28 décembre 2026 (µg/m³)], aligner: (left, right, right, left),
   e(([Arrondissement], [Moyenne], [Pic], [Seuil OMS (15)])),
@@ -552,38 +581,47 @@ Le programme `daily_report.py` calcule, pour le dernier jour complet, la moyenne
 
 == Organisation de la page
 
-Le tableau de bord tient sur une seule page et adopte la palette *Coastal Civic Console* (accent marine `#164E63`, surface claire `#FFFFFF` / `#F6F8F9`, bordures `#CBD5DC`). L'interface est en anglais.
+Le tableau de bord tient sur une seule page. Il existe *en français et en anglais* : on change de langue avec un bouton, et l'onglet ouvert reste le même. L'adresse `/?lang=fr` ouvre directement la version française.
 
-- *En haut à droite*, un bouton *Filters* ouvre un menu déroulant (`st.popover`) avec sélection d'arrondissements par pastilles (`st.pills`, synchronisées avec l'URL : sélection vide = toute la ville), réinitialisation et rafraîchissement du cache.
+- *En haut à droite*, trois commandes : la langue, la liste des *Abréviations* avec leur signification, et les *Filtres* pour choisir les arrondissements. Sans choix, toute la ville est affichée.
 - *Sous le titre*, une ligne rappelle qu'il n'y a pas de capteurs physiques, cite les sources réelles avec leurs liens et indique ce qui est simulé.
-- *Sous cette ligne*, quatre indicateurs clés (KPI) de hauteur uniforme : PM2.5 moyen (avec écart au seuil OMS et courbe des 7 derniers jours), disponibilité des capteurs (vs objectif SLA de 90 %), économies prédictives du mois et CO₂ économisé.
-- *Au centre*, cinq onglets (`st.tabs` à chargement paresseux) organisés en cartes (`st.card`) dotées chacune d'un bouton `SQL` dévoilant la requête exécutée. Dans *Air quality*, un sélecteur de période (`7d`, `14d`, `30d`, `60d`) porte uniquement sur la carte et la matrice horaire.
-- *En bas de page*, le panneau repliable *Data quality and daily report* affiche les effectifs des 15 tables, le journal des rejets `data/rejects.csv` et le dernier rapport quotidien téléchargeable.
+- *Sous cette ligne*, quatre indicateurs clés : particules fines, capteurs disponibles, économies prédictives et dioxyde de carbone évité.
+- *Au centre*, six onglets. Chaque panneau a un bouton *Requête* qui montre la requête SQL exécutée. Dans l'onglet *Qualité de l'air*, on choisit une période de 7, 14, 30 ou 60 jours pour la carte et le graphique par heure.
+- *En bas de page*, le panneau *Qualité des données et rapport quotidien* montre la taille des 15 tables, les lignes rejetées et le dernier rapport quotidien, à télécharger.
 
-#capture("air", [Onglet « Air quality » : indicateurs, bouton Filters, carte thermique à échelle fixe et matrice horaire])
+#capture("air", [Onglet « Qualité de l'air » : indicateurs, carte et graphique par heure])
 
 #tab((1.3fr, 0.9fr, 2.2fr), [Les quatre indicateurs clés],
   e(([Indicateur], [Valeur], [Signification])),
-  [PM2.5 moyen sur 24 h], [6,8 µg/m³], [Moyenne des arrondissements choisis (vs seuil OMS de 15)],
-  [Capteurs disponibles], [73 %], [22 capteurs actifs sur 30 (vs cible SLA de 90 %)],
-  [Économies de décembre 2026], [18 723 TND], [23 / 25 interventions prédictives approuvées, toute la ville],
-  [CO₂ économisé], [579 kg], [Total des 720 trajets liés aux arrondissements choisis])
+  [Particules fines (PM2.5), 24 heures], [6,8 µg/m³], [Moyenne des arrondissements choisis, comparée à la limite de 15 de l'Organisation mondiale de la santé],
+  [Capteurs disponibles], [73 %], [22 capteurs actifs sur 30, pour un objectif de 90 % fixé par le projet],
+  [Économies prédictives, décembre 2026], [18 723 dinars], [23 interventions prédictives approuvées sur 25, toute la ville],
+  [Dioxyde de carbone (CO₂) évité], [579 kg], [Total des 720 trajets liés aux arrondissements choisis])
 
 == Contenu des onglets
 
 #tab((0.85fr, 1.95fr, 1.65fr), [Contenu de chaque onglet],
   e(([Onglet], [Graphiques], [Tableaux])),
-  [Air quality], [Carte PM2.5 (points de capteurs, échelle fixe 0--35 µg/m³), matrice horaire et corrélation trafic-pollution (ECharts)], [Zones prioritaires sur 24 h (`q1`)],
-  [Sensors], [Disponibilité par arrondissement avec seuil 90 % (`q2`), répartition par type et statut (ECharts)], [50 dernières mesures anormales (`a2`)],
-  [Maintenance], [Coût moyen par nature, tendance mensuelle et verdicts IA (ECharts)], [Bilan par nature, détail des économies (`q4`)],
-  [Citizens], [Top 15 des scores d'engagement (homonymes distingués par ID), modes de mobilité (ECharts)], [Les 20 citoyens les plus engagés (`q3`)],
-  [Vehicles], [Carte des dernières positions (navette marine, balayeuse sarcelle, camion-benne ambre), CO₂ par énergie (ECharts)], [Les 20 meilleurs trajets (`q5`)] )
+  [Qualité de l'air], [Carte des particules fines, moyenne par heure, lien entre trafic et pollution], [Zones les plus polluées sur 24 heures (`q1`)],
+  [Capteurs], [Capteurs disponibles par arrondissement (`q2`), état par type de capteur], [50 dernières mesures anormales (`a2`)],
+  [Maintenance], [Coût moyen par nature, interventions par mois], [Bilan par nature, détail des économies (`q4`)],
+  [Citoyens], [Les 15 citoyens les plus engagés, transports utilisés], [Les 20 citoyens les plus engagés (`q3`)],
+  [Véhicules], [Dernière position des véhicules, dioxyde de carbone évité par énergie], [Les 20 trajets les plus économes (`q5`)],
+  [Rejeu en direct], [Courbe des dernières 24 heures d'un capteur], [Valeur et variation des 30 capteurs, alertes])
 
-#capture("vehicles", [Onglet « Vehicles » : carte de la flotte sans rouge catégoriel et CO₂ par énergie], largeur: 90%)
+#capture("vehicles", [Onglet « Véhicules » : dernière position et dioxyde de carbone évité par énergie], largeur: 90%)
 
-#capture("sensors", [Onglet « Sensors » : disponibilité face à la cible SLA de 90 %, statuts par type et anomalies], largeur: 90%)
+#capture("sensors", [Onglet « Capteurs » : disponibilité, état par type et mesures anormales], largeur: 90%)
 
-#capture("maintenance", [Onglet « Maintenance » : coûts moyens, tendance mensuelle et bilan], largeur: 90%)
+#capture("maintenance", [Onglet « Maintenance » : coût moyen, interventions par mois et bilan], largeur: 90%)
+
+== Rejeu en direct
+
+Chaque capteur donne *une mesure par heure*. Pour voir les valeurs évoluer, l'onglet *Rejeu en direct* relit les mesures enregistrées et avance de 3 heures toutes les 3 secondes. On peut choisir le pas (1, 3 ou 6 heures) et la durée entre deux étapes (3, 5 ou 10 secondes), faire une pause, recommencer et changer le jour de départ. Un rejeu couvre 7 jours de données au maximum.
+
+Par défaut, il commence le 9 décembre à 12 h, jour du plus fort pic de pollution. Les mesures anormales apparaissent en rouge. *Rien n'est écrit dans la base* : les résultats de ce rapport ne changent pas. Il ne s'agit pas de capteurs physiques, et la page le précise.
+
+#capture("live", [Onglet « Rejeu en direct » : les 30 capteurs pendant le pic du 9 décembre], largeur: 90%)
 
 = Graphiques et résultats
 
@@ -723,7 +761,7 @@ Seules les interventions approuvées sont comptées.
 
 La table des mesures est la plus grande. Un index sur la date permet de trouver rapidement les dernières 24 heures, sans lire toute la table.
 
-#fig("18_performance_index", [Temps de la requête Q1 avec et sans index], largeur: 84%)
+#fig("18_performance_index", [Temps de la requête Q1 avec et sans index], largeur: 62%)
 
 Avec l'index, la requête passe de 4,16 ms à 0,16 ms. Elle est environ *26 fois plus rapide*.
 
@@ -741,7 +779,7 @@ Les vues `a1` et `a2` sont plus lentes, car elles étudient tout l'historique. E
 
 == Tests automatiques
 
-Les 14 tests ont été exécutés avec pytest et *tous ont réussi*. Ils travaillent dans une transaction annulée à la fin : ils ne modifient donc pas les données.
+Les 16 tests ont été exécutés avec pytest et *tous ont réussi*. Ils ne modifient pas les données : ceux qui écrivent dans la base utilisent une transaction annulée à la fin.
 
 #tab((1fr, 0.5fr, 2.6fr), [Couverture des tests], aligner: (left, right, left),
   e(([Domaine], [Tests], [Ce qui est vérifié])),
@@ -749,7 +787,8 @@ Les 14 tests ont été exécutés avec pytest et *tous ont réussi*. Ils travail
   [Données réelles], [1], [Les 8 640 valeurs de PM2.5 arrivent dans la base sans changement],
   [Règles métier], [5], [Un intervenant et un validateur, différents et toujours présents],
   [Questions 1 à 5], [5], [Les résultats SQL sont comparés aux données d'origine avec pandas ou Python],
-  [Analyses], [1], [Les cinq corrélations sont calculées et des anomalies sont trouvées])
+  [Analyses], [1], [Les cinq corrélations sont calculées et des anomalies sont trouvées],
+  [Tableau de bord], [2], [Les six onglets s'ouvrent sans erreur, en français et en anglais ; le rejeu avance de 3 heures par étape])
 
 = Limites et améliorations
 
@@ -834,7 +873,7 @@ uv run pytest                            # tests
   [7], [Formes normales (au moins 3FN)], [@fn : toutes les tables sont en BCNF],
   [8], [Décomposition BCNF], [@bcnf],
   [9], [Scripts SQL, données réalistes, vues], [@realisation ; dossier `sql/` et `src/generate_data.py`],
-  [10], [Tableau de bord, KPI, cartes thermiques], [@tableau ; `dashboard.py`],
+  [10], [Tableau de bord, indicateurs clés, cartes thermiques], [@tableau ; `dashboard.py`],
   [11], [ETL et analyse périodique], [@traitement ; `src/etl.py` et `src/daily_report.py`])
 
 #tab((1.5fr, 2.6fr), [Réponse aux besoins fonctionnels],
@@ -850,6 +889,6 @@ uv run pytest                            # tests
 
 = Annexe C : liste des figures
 
-Chaque schéma et chaque graphique existe aussi en fichier PNG séparé, en haute définition, dans le dossier `rapport/graphiques`. Les captures d'écran sont dans `rapport/captures`.
+Chaque schéma et chaque graphique existe aussi en fichier PNG séparé, en haute définition, dans le dossier `rapport/graphiques`. Les captures d'écran sont dans `rapport/captures` (en français) et `rapport/captures/en` (en anglais).
 
 #outline(title: none, target: figure.where(kind: image))

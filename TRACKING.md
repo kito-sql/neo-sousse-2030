@@ -22,8 +22,8 @@ Audit of 2026-12-28 against `__PM 26-27_.pdf`. The previous, larger version is c
 | --- | --- |
 | Modelling | 15 tables, all in BCNF |
 | Query performance | Index on `sensor_reading(ts)`: Q1 takes 0.16 ms instead of 4.16 ms (42,614 readings, best of 9 runs). Q2-Q5 take under 1 ms, `a1` and `a2` 40 and 30 ms |
-| Interface | One page, five lazy-loaded tabs, Coastal Civic Console theme (IBM Plex Sans/Mono), URL-bound Filters popover, ECharts charts, Plotly maps, SQL popovers, Data quality expander |
-| Data and test scenarios | Dirty rows are injected and rejected by the ETL; 14 tests |
+| Interface | English and French, abbreviations explained, one page, six lazy-loaded tabs including a live replay, Coastal Civic Console theme (IBM Plex Sans/Mono), URL-bound Filters popover, ECharts charts, Plotly maps, SQL popovers, Data quality expander |
+| Data and test scenarios | Dirty rows are injected and rejected by the ETL; 16 tests |
 | Innovative queries | `a1`: delay between traffic and pollution. `a2`: abnormal sensor readings |
 
 ## Removed

@@ -1,4 +1,5 @@
-"""Task 11b: daily air quality report (data/reports/air_quality_<date>.md).
+"""Task 11b: daily air quality report, in English and in French
+(data/reports/air_quality_<date>.md and qualite_air_<date>.md).
 
 Usage: uv run python -m src.daily_report              last complete day
        uv run python -m src.daily_report --schedule   every day at 07:00
@@ -15,7 +16,34 @@ REPORTS_DIR = Path("data/reports")
 WHO_LIMIT = 15  # WHO 2021 guideline for the 24-hour mean of PM2.5, in ug/m3
 
 
-def build_report(day: date | None = None) -> Path:
+TEXTS = {
+    "en": {
+        "file": "air_quality",
+        "title": "Air quality report",
+        "columns": "District | Mean fine particles, PM2.5 (µg/m³) | Highest (µg/m³) | "
+                   "Hours measured | World Health Organization limit (15 µg/m³)",
+        "over": "exceeded", "ok": "respected",
+        "abnormal": "Abnormal readings:",
+        "source": "Source: Copernicus Atmosphere Monitoring Service, through Open-Meteo.com, "
+                  "Creative Commons Attribution 4.0 licence. Values from a model, not from "
+                  "street sensors. µg/m³: microgram per cubic metre of air.",
+    },
+    "fr": {
+        "file": "qualite_air",
+        "title": "Rapport sur la qualité de l'air",
+        "columns": "Arrondissement | Moyenne des particules fines, PM2.5 (µg/m³) | "
+                   "Maximum (µg/m³) | Heures mesurées | "
+                   "Limite de l'Organisation mondiale de la santé (15 µg/m³)",
+        "over": "dépassée", "ok": "respectée",
+        "abnormal": "Mesures anormales :",
+        "source": "Source : Copernicus Atmosphere Monitoring Service, via Open-Meteo.com, "
+                  "licence Creative Commons Attribution 4.0. Valeurs d'un modèle, et non de "
+                  "capteurs de rue. µg/m³ : microgramme par mètre cube d'air.",
+    },
+}
+
+
+def build_reports(day: date | None = None) -> list[Path]:
     day = day or query("SELECT max(ts)::date - 1 AS day FROM sensor_reading")["day"][0]
     zones = query(
         """
@@ -33,20 +61,23 @@ def build_report(day: date | None = None) -> Path:
         (day,),
     )["n"][0]
 
-    lines = [f"# Air quality report - {day}", "",
-             "| District | Mean PM2.5 (ug/m3) | Peak | Readings | WHO limit (15) |",
-             "| --- | --- | --- | --- | --- |"]
-    for z in zones.itertuples():
-        lines.append(f"| {z.name} | {z.mean} | {z.peak} | {z.readings} | "
-                     f"{'exceeded' if z.mean > WHO_LIMIT else 'ok'} |")
-    lines += ["", f"Abnormal readings: {anomalies}", "",
-              "Source: CAMS atmospheric model (Copernicus), through Open-Meteo.com, CC BY 4.0. "
-              "Modelled values, not street sensors.", ""]
-
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORTS_DIR / f"air_quality_{day}.md"
-    path.write_text("\n".join(lines), encoding="utf-8")
-    return path
+    paths = []
+    for lang, text in TEXTS.items():
+        shown_day = f"{day:%d/%m/%Y}" if lang == "fr" else day
+        lines = [f"# {text['title']} - {shown_day}", "",
+                 f"| {text['columns']} |", "| --- | --- | --- | --- | --- |"]
+        for z in zones.itertuples():
+            mean, peak = str(z.mean), str(z.peak)
+            if lang == "fr":
+                mean, peak = mean.replace(".", ","), peak.replace(".", ",")
+            result = text["over"] if z.mean > WHO_LIMIT else text["ok"]
+            lines.append(f"| {z.name} | {mean} | {peak} | {z.readings} | {result} |")
+        lines += ["", f"{text['abnormal']} {anomalies}", "", text["source"], ""]
+        path = REPORTS_DIR / f"{text['file']}_{day}.md"
+        path.write_text("\n".join(lines), encoding="utf-8")
+        paths.append(path)
+    return paths
 
 
 if __name__ == "__main__":
@@ -58,5 +89,5 @@ if __name__ == "__main__":
                 run_at += timedelta(days=1)
             print(f"Next report: {run_at}", flush=True)
             time.sleep((run_at - now).total_seconds())
-            print(build_report(), flush=True)
-    print(build_report())
+            print(*build_reports(), sep="\n", flush=True)
+    print(*build_reports(), sep="\n")

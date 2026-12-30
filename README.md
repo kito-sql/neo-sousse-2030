@@ -11,7 +11,7 @@ Smart city analytics platform for Sousse combining a normalized PostgreSQL 17 wa
 ![Streamlit 1.69](https://img.shields.io/badge/Streamlit-1.69-0F766E?style=flat-square&logo=streamlit&logoColor=white)
 ![Apache ECharts](https://img.shields.io/badge/Apache%20ECharts-6.1-0F766E?style=flat-square)
 ![Plotly](https://img.shields.io/badge/Plotly-Maps-64748B?style=flat-square&logo=plotly&logoColor=white)
-![pytest 14 tests](https://img.shields.io/badge/pytest-14%20tests-166534?style=flat-square&logo=pytest&logoColor=white)
+![pytest 16 tests](https://img.shields.io/badge/pytest-16%20tests-166534?style=flat-square&logo=pytest&logoColor=white)
 ![Ruff](https://img.shields.io/badge/Ruff-lint-4A5A67?style=flat-square&logo=ruff&logoColor=white)
 
 <p>
@@ -25,7 +25,7 @@ Smart city analytics platform for Sousse combining a normalized PostgreSQL 17 wa
 
 <br>
 
-<img src="rapport/captures/air.png" alt="Neo-Sousse 2030 Air quality tab showing KPI cards, PM2.5 spatial map with sensor sites on a fixed 0 to 35 µg/m³ citywide scale, and hourly heatmap" width="100%">
+<img src="rapport/captures/en/air.png" alt="Neo-Sousse 2030 Air quality tab showing the four key figures, PM2.5 spatial map with sensor sites on a fixed 0 to 35 µg/m³ citywide scale, and hourly heatmap" width="100%">
 
 <sub>ENISo IA2 module project, 2026–2027. Air quality tab with fixed citywide PM2.5 scale (0–35 µg/m³), top-bar URL-bound Filters popover, and SQL query inspection inside every card.</sub>
 
@@ -46,7 +46,7 @@ A single B-tree index on `sensor_reading(ts)` reduces the latest-24-hour polluti
 | --- | --- | ---: |
 | `q1_polluted_zones` (no index) | Baseline sequential scan without `idx_reading_ts` | 4.160 ms |
 | `q1_polluted_zones` | Most polluted districts over the latest 24 hours | **0.161 ms** |
-| `q2_sensor_availability` | Active sensor share per district (vs 90% SLA) | 0.038 ms |
+| `q2_sensor_availability` | Active sensor share per district (target 90%) | 0.038 ms |
 | `q3_engaged_citizens` | Citizens ranked by engagement score and consultations | 0.130 ms |
 | `q4_predictive_savings` | Latest-month savings from AI-approved predictive jobs | 0.111 ms |
 | `q5_top_trips` | Autonomous vehicle trips ranked by CO₂ saved | 0.705 ms |
@@ -70,18 +70,18 @@ A single B-tree index on `sensor_reading(ts)` reduces the latest-24-hour polluti
 
 ## Dashboard
 
-The Streamlit app (`dashboard.py`) runs as one lean page with five lazy-loaded tabs styled under a locked light **Coastal Civic Console** theme (`.streamlit/config.toml`, `IBM Plex Sans` / `IBM Plex Mono`, `#164E63` marine primary, zero custom CSS hacks).
+The Streamlit app (`dashboard.py`) runs as one lean page with six lazy-loaded tabs styled under a locked light **Coastal Civic Console** theme (`.streamlit/config.toml`, `IBM Plex Sans` / `IBM Plex Mono`, `#164E63` marine primary, zero custom CSS hacks).
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="rapport/captures/sensors.png" alt="Sensors tab showing availability bar chart with 90 percent SLA line, stacked status mix by type, and abnormal readings table" width="100%">
+      <img src="rapport/captures/en/sensors.png" alt="Sensors tab showing availability bar chart with 90 percent target line, stacked status mix by type, and abnormal readings table" width="100%">
       <br><br>
       <b>Sensors and anomalies (<code>q2</code>, <code>a2</code>)</b><br>
-      District availability bars against a 90% SLA target line, semantic status counts per sensor type, and a paginated ±3σ anomaly feed with z-scores and textual severity labels (50 of 123 shown).
+      District availability bars against a 90% target line, semantic status counts per sensor type, and a paginated ±3σ anomaly feed with z-scores and textual severity labels (50 of 123 shown).
     </td>
     <td width="50%" valign="top">
-      <img src="rapport/captures/maintenance.png" alt="Maintenance tab showing mean cost by nature, monthly intervention stack with approved predictive line, summary table, and savings breakdown" width="100%">
+      <img src="rapport/captures/en/maintenance.png" alt="Maintenance tab showing mean cost by nature, monthly intervention stack with approved predictive line, summary table, and savings breakdown" width="100%">
       <br><br>
       <b>Maintenance and savings (<code>q4</code>)</b><br>
       Mean cost by nature (curative 1,079 TND vs predictive 274 TND), monthly intervention trend overlaid with AI-approved predictive jobs, and a whole-city savings breakdown (18,723.14 TND across 23/25 approved jobs).
@@ -89,13 +89,13 @@ The Streamlit app (`dashboard.py`) runs as one lean page with five lazy-loaded t
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="rapport/captures/citizens.png" alt="Citizens tab showing top 15 disambiguated engagement scores and mobility mode adoption bars" width="100%">
+      <img src="rapport/captures/en/citizens.png" alt="Citizens tab showing top 15 disambiguated engagement scores and mobility mode adoption bars" width="100%">
       <br><br>
       <b>Citizens and mobility (<code>q3</code>)</b><br>
       Top 15 engagement scores with automatic ID disambiguation for duplicate names, mobility mode adoption from <code>citizen_mobility</code>, and a searchable top-20 table with progress bars.
     </td>
     <td width="50%" valign="top">
-      <img src="rapport/captures/vehicles.png" alt="Vehicles tab showing last known fleet positions map without red categories and CO2 saved by propulsion energy" width="100%">
+      <img src="rapport/captures/en/vehicles.png" alt="Vehicles tab showing last known fleet positions map without red categories and CO2 saved by propulsion energy" width="100%">
       <br><br>
       <b>Autonomous fleet and CO₂ (<code>q5</code>)</b><br>
       Last known GPS positions of all 12 vehicles (marine Shuttle, teal Sweeper, amber Waste truck), total CO₂ avoided by energy type (579.1 kg across 720 trips), and the top 20 corridors.
@@ -103,6 +103,8 @@ The Streamlit app (`dashboard.py`) runs as one lean page with five lazy-loaded t
   </tr>
 </table>
 
+- **English and French:** one button switches the whole dashboard (texts, numbers, dates, daily report); `/?lang=fr` opens it in French. In `dashboard.py`, every text is written as `t("English", "Français")`. The `Abbreviations` button explains each short form.
+- **Live replay:** the last tab plays back the stored hourly readings of all 30 sensors, 3 hours every 3 seconds (adjustable: 1, 3 or 6 hours; 3, 5 or 10 seconds), with alerts in red. It is a replay, not physical sensors, and it never writes to the database.
 - **URL-bound filtering without dead ends:** the top-bar `Filters` popover uses `st.pills(..., bind="query-params")`; clearing all districts safely displays the entire city instead of halting on an empty state, and deep links like `/?districts=Akouda&aq_days=14d` preserve both filter counts and scoped history windows.
 - **Inspectable SQL in every card:** every chart, map, and table lives inside an `st.card` with a compact `SQL` popover in `header_extras` showing the exact query or view behind the panel.
 - **Scientifically honest scales:** the PM2.5 density map locks `range_color` citywide (`0` to `max(35, global_max) µg/m³`) *before* district filtering so cleaner districts like Akouda stay pale sand rather than rescaling to crimson. Sensor-site dots keep locations legible at low CAMS concentrations.
@@ -215,9 +217,9 @@ Additional commands:
 | Command | Purpose |
 | --- | --- |
 | `uv run python -m src.fetch_real_data` | Refresh `data/real/*.csv` from Open-Meteo and OSRM (~1 min, internet needed); then rerun `generate_data` and `etl` (changes numbers relative to the written PDFs) |
-| `uv run python -m src.daily_report` | Write PM2.5 Markdown report for the latest complete day to `data/reports/` |
+| `uv run python -m src.daily_report` | Write the air quality report of the latest complete day to `data/reports/`, in English and in French |
 | `uv run python -m src.daily_report --schedule` | Repeat daily at `07:00` while the terminal process stays running |
-| `uv run pytest` | Run 14 tests against the live database (mutations roll back automatically) |
+| `uv run pytest` | Run 16 tests against the live database (mutations roll back automatically) |
 | `uv run ruff check .` | Run Ruff linting (`E`, `F`, `I`, `UP`, `B`, line length 100) |
 | `uv run --with typst python rapport/source/build.py` | Rebuild both PDFs (`Rapport_Neo-Sousse_2030.pdf`, `Presentation_Guide_EN.pdf`) |
 | `uv run --with playwright python rapport/source/figures.py` | Regenerate the 20 PNG figures in `rapport/graphiques/` (uses Microsoft Edge + internet) |
@@ -264,14 +266,14 @@ The project has no physical street sensors. Public inputs are documented with da
 | Path | Description |
 | --- | --- |
 | `__PM 26-27_.pdf` | Original ENISo project specification |
-| [rapport/Rapport_Neo-Sousse_2030.pdf](rapport/Rapport_Neo-Sousse_2030.pdf) | Full project report in French (33 pages, Typst) |
-| [rapport/Presentation_Guide_EN.pdf](rapport/Presentation_Guide_EN.pdf) | English summary, demo plan, and Q&A (9 pages, Typst) |
+| [rapport/Rapport_Neo-Sousse_2030.pdf](rapport/Rapport_Neo-Sousse_2030.pdf) | Full project report in French (35 pages, Typst) |
+| [rapport/Presentation_Guide_EN.pdf](rapport/Presentation_Guide_EN.pdf) | English summary, demo plan, and Q&A (12 pages, Typst) |
 | [rapport/graphiques/](rapport/graphiques/) | 20 generated diagrams, maps, and charts (PNG) |
 | [docs/rapport_theorique.md](docs/rapport_theorique.md) | Theory notes covering tasks 1–8 (French) |
 | [TRACKING.md](TRACKING.md) | Task checklist, benchmark notes, removed scope, and open items |
 | `sql/` | `01_tables.sql` (schema, trigger, index) and `02_views.sql` (`q1`–`q5`, `a1`, `a2`) |
 | `src/` | `db.py`, `fetch_real_data.py`, `generate_data.py`, `etl.py`, `daily_report.py` |
-| `tests/test_project.py` | 14 pytest checks (ETL, trigger rules, views; rolled back) |
+| `tests/` | 16 pytest checks: data loading, trigger rules and views (rolled back), and the dashboard (both languages, replay) |
 
 **Known open items** (tracked in [TRACKING.md](TRACKING.md)):
 - Author and supervisor placeholders in the Typst report remain to be filled in before submission.

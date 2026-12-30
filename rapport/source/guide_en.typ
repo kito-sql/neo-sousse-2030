@@ -93,7 +93,7 @@
 
 #tab((1fr, 1fr, 1fr, 1fr), ([Database], [Data], [Quality], [Speed]),
   [15 tables, all in BCNF; 7 views], [48,148 rows, including 42,614 readings over 60 days (8,640 real PM2.5 values)],
-  [43 bad rows rejected; 14 tests passed], [The 5 business questions each take under 1 ms])
+  [43 bad rows rejected; 16 tests passed], [The 5 business questions each take under 1 ms])
 
 == What the real data shows
 
@@ -123,12 +123,14 @@ uv run streamlit run dashboard.py
 ```
 
 + *Top of the page:* read the four indicators, then point to the sources line. Say that there are no physical sensors, and which data is real or simulated.
-+ *Air quality tab:* show the `7d / 14d / 30d / 60d` history selector, the pollution map (sensor-site dots on a fixed `0–35 µg/m³` scale), and the ECharts hourly heatmap with its evening peak. Say that this data is real.
-+ *Filter:* open the top-right *Filters* popover, select a single district (e.g. Akouda), and show that KPIs, tables and charts update while the map color scale stays fixed at `0–35 µg/m³` (so a clean district never turns dark red). Click *SQL* on a card to show the live query.
-+ *Sensors tab:* show availability against the 90% SLA line, status breakdown by sensor type, and the abnormal readings.
-+ *Maintenance tab:* show mean cost by nature, monthly trend, the 25 predictive interventions and the savings breakdown.
-+ *Vehicles tab:* show the fleet map (marine shuttles, teal sweepers, amber waste trucks — no red for normal categories), CO₂ saved by energy type, and the best trips. Say that trips are simulated but follow real roads.
-+ *Data quality (optional):* expand *Data quality and daily report* at the bottom to show the 15 table row counts, the 43 rejected ETL rows, and the downloadable daily report.
++ *Language:* click *Français*, then *English*. The open tab stays the same. Show the *Abbreviations* button, which explains every short form.
++ *Air quality tab:* choose a period (7, 14, 30 or 60 days), show the map, then the chart by hour with its evening peak. Say that this data is real.
++ *Filters:* open *Filters* and select one district, for example Akouda. The figures, tables and charts change, but the colour scale stays the same, so a clean district never looks polluted. Click *Query* on a panel to show the SQL query.
++ *Sensors tab:* show the available sensors against the 90% target, the status by sensor type, and the abnormal readings.
++ *Maintenance tab:* show the mean cost by type, the interventions by month, and the savings of the 25 predictive interventions.
++ *Vehicles tab:* show the map, the carbon dioxide saved by energy, and the best trips. Say that the trips are simulated but follow real roads.
++ *Live replay tab:* click *Start*. Every 3 seconds, all 30 sensors move forward 3 hours. After about 9 seconds, the pollution peak of 9 December appears in red. Say that it is a replay of stored data.
++ *Data quality (optional):* open *Data quality and daily report* at the bottom to show the size of the 15 tables, the 43 rejected rows and the daily report.
 + *A rule in action (optional):* open the database with the first command, then paste the SQL.
 
 ```powershell
@@ -145,10 +147,68 @@ COMMIT;   -- refused: "needs one performer and one validator"
 
 Nothing is saved, because the database refuses the whole transaction. Type `\q` to leave.
 
-*If the live demo fails*, use the screenshots in `rapport/captures`.
+*If the live demo fails*, use the screenshots in `rapport/captures/en` (English) or `rapport/captures` (French).
 
 #pagebreak()
-= 4. Questions and answers
+= 4. How the four key figures are calculated
+
+The top row summarizes the platform across the latest loaded snapshot (`max(ts)` = `29 Dec 2026, 18:00` Tunis time, never `now()` so the numbers stay valid when the data ages). Each card pairs its formula with a badge and a filter-scope note.
+
+#tab((1.2fr, 0.75fr, 1.35fr, 0.75fr), ([Card], [Current value], [Exact source / formula], [District filter]),
+  [*Fine particles (PM2.5), last 24 hours*], [6.8 µg/m³\ (`-8.2` against the limit)], [`q1_polluted_zones` + `avg()` over the 6 districts; sparkline = daily mean for `ts > max(ts) - 7d`], [Yes],
+  [*Sensors available*], [73%\ (`-16.7 points`)], [`q2_sensor_availability`: `100 × SUM(active) / SUM(sensors)` compared to the 90% target], [Yes],
+  [*Predictive savings, December 2026*], [18,723 dinars\ (`23 / 25` approved)], [`q4_predictive_savings`: `SUM(avg_curative - cost_tnd)` for AI-approved jobs in latest month], [No (whole city)],
+  [*Carbon dioxide (CO₂) saved by trips*], [579 kg\ (`720 trips`)], [`SUM(trip.co2_saved_kg)`: `distance_km × (factor_petrol - factor_vehicle) / 1000`], [Origin or destination])
+
+== 4.1 Fine particles (PM2.5), last 24 hours: `6.8 µg/m³` and `↓ -8.2 µg/m³`
+
+- *Window:* `r.ts > max(ts) - 24 hours` (`28 Dec 18:00` to `29 Dec 18:00+01`): 24 h × 6 virtual air stations = *144 hourly readings*.
+- *Headline:* `q1_polluted_zones` rounds each district's mean to 1 decimal: Sidi Abdelhamid (`7.3`), Hammam Sousse (`7.1`), Sousse Riadh (`7.1`), Sousse Jawhara (`6.9`), Sousse Medina (`6.9`), Akouda (`5.8`). The dashboard averages them: `(7.3 + 7.1 + 7.1 + 6.9 + 6.9 + 5.8) / 6 = 6.85 µg/m³` (same as the raw mean of all 144 rows), rounded half-to-even (`:.1f`) to *`6.8 µg/m³`*.
+- *Delta:* `6.85 - 15.0 = -8.15 µg/m³` → *`-8.2 µg/m³`* against the WHO (2021) 24-hour guideline (`15 µg/m³`). Green means lower pollution (`delta_color="inverse"`).
+- *Sparkline:* daily mean (`Africa/Tunis` date) for `ts > max(ts) - 7 days` (`22–29 Dec`: `15.9, 8.1, 4.9, 6.4, 5.9, 7.6, 5.5, 6.6` µg/m³). *Heads-up:* `22 Dec` holds only the last 5 hours (`30` rows) and `29 Dec` holds `114` rows (through `18:00`), which is why the curve starts high on the left.
+
+== 4.2 Sensors available: `73%` and `↓ -16.7 points`
+
+- *Formula:* `100 × active / total` from `q2_sensor_availability`: Akouda `5/5`, Sousse Riadh `5/5`, Sousse Medina `4/5`, Sidi Abdelhamid `3/5`, Sousse Jawhara `3/5`, Hammam Sousse `2/5` → *`22 / 30 = 73.333%`*.
+- *Why `73%` with `-16.7 points` (not `-17`)?* The headline formats `:.0f` (`73%`), while the delta subtracts the *unrounded* rate from the 90% target (`AVAILABILITY_TARGET_PCT = 90.0` in `dashboard.py`): `73.333 - 90.0 = -16.667` → *`-16.7 points`*.
+- *Note:* the 6 virtual `air_quality` sensors are always `active`; the other 24 are simulated (`80%` active, `12%` maintenance, `8%` out of service).
+
+#pagebreak()
+== 4.3 Predictive savings, December 2026: `18,723 dinars` and `23 / 25 approved`
+
+- *Rule (`q4_predictive_savings`):* takes all `nature = 'predictive'` interventions in the latest loaded month (`performed_at >= 2026-12-01`). Only *AI-approved* jobs (`ai_verdict = 'approved'`: `23` of `25`; `2` rejected are excluded) count toward savings: `saving = avg_curative_cost(same sensor type) - actual_cost`. The curative baseline averages *all* curative interventions in the database for that `type_code` (all months, not only December).
+- *Assumption:* `__PM 26-27_.pdf` does not define "saving", and costs are simulated (`predictive` 150–400, `corrective` 300–700, `curative` 700–1,500 TND). Not filtered by district.
+
+#tab((1fr, 0.72fr, 0.85fr, 0.95fr, 0.95fr, 0.95fr),
+  ([Sensor type], [Approved], [Curative count], [Mean curative], [Approved cost], [Savings (TND)]),
+  [`air_quality`], [3 / 3], [9], [971.06], [840.50], [2,072.67],
+  [`energy`], [5 / 6], [12], [1,069.59], [1,548.17], [3,799.78],
+  [`lighting`], [6 / 7], [6], [1,167.18], [1,681.21], [5,321.88],
+  [`traffic`], [6 / 6], [9], [1,114.88], [1,637.74], [5,051.55],
+  [`waste`], [3 / 3], [11], [1,098.41], [817.98], [2,477.26],
+  [*Total*], [*23 / 25*], [*47*], [—], [*6,525.60*], [*18,723.14*],
+  align: (left, right, right, right, right, right))
+
+#text(size: 8.8pt, fill: grey)[Displayed as *`18,723 dinars`* (`:,.0f`). Computing `avg_curative × approved - approved_cost` from the rounded averages above can differ by `±0.01` per row because PostgreSQL keeps full precision before rounding.]
+
+== 4.4 Carbon dioxide (CO₂) saved by trips: `579 kg` and `720 trips`
+
+- *Per-trip formula (`src/generate_data.py`, stored in `trip.co2_saved_kg`):* `distance_km × (factor_petrol - factor_vehicle) / 1000`, using real OSRM road distance (`data/real/routes.csv`) and published well-to-wheel factors vs a petrol car baseline (`207.51 g CO₂e/km` = `161.52 + 45.99`, UK gov 2026).
+- *Filter rule:* unfiltered = `Whole city`. When districts are selected, a trip counts if *either* its origin *or* its destination matches.
+- *Dataset (`30 Nov – 29 Dec 2026`):* `12` vehicles × `30` days × `2` trips/day = `720` trips.
+
+#tab((0.85fr, 0.85fr, 0.85fr, 0.65fr, 0.65fr, 0.8fr, 0.9fr),
+  ([Energy], [Emitted (g/km)], [Saved (g/km)], [Vehicles], [Trips], [Mean per trip], [Total saved]),
+  [Hydrogen], [92.40], [115.11], [4], [240], [1.058 kg], [253.88 kg],
+  [Electric], [114.06], [93.45], [5], [300], [0.840 kg], [252.12 kg],
+  [Hybrid], [162.76], [44.75], [3], [180], [0.406 kg], [73.05 kg],
+  [*Total*], [—], [—], [*12*], [*720*], [*0.804 kg*], [*579.05 kg*],
+  align: (left, right, right, right, right, right, right))
+
+#text(size: 8.8pt, fill: grey)[Electric = `0.20358 kWh/km × 560.29 g/kWh` (UK gov 2026; Ember Tunisia 2025). Hydrogen = `0.0084 kg/km × 11,000 g/kg` (Toyota Mirai midpoint; IEA 2024 natural-gas hydrogen midpoint). Displayed as *`579 kg`* (`:,.0f`).]
+
+#pagebreak()
+= 5. Questions and answers
 
 Each answer is short enough to say aloud.
 
@@ -221,7 +281,7 @@ Each answer is short enough to say aloud.
 #qa[Why not TimescaleDB?][It is optional. An earlier version used it, but one simple index is enough for about 43,000 readings, so we removed it.]
 #qa[Why not a NoSQL database?][Our data is structured and strongly linked, and the rules matter. That is what a relational database does best.]
 #qa[Why Streamlit and not React or Power BI?][Streamlit lets us build the page in Python, with filters and tabs, and without JavaScript. React would take much longer for the same result.]
-#qa[Why Plotly and ECharts?][Plotly draws the interactive geographic maps (with Carto Positron backdrop), while Streamlit's built-in ECharts renders the heatmap, bars, trend lines and SLA markers with zero extra dependencies.]
+#qa[Why Plotly and ECharts?][Plotly draws the interactive geographic maps (with Carto Positron backdrop), while Streamlit's built-in ECharts renders the heatmap, bars, trend lines and target line with zero extra dependencies.]
 #qa[Where does the real data come from, technically?][From two free web services, called by `fetch_real_data.py`. Open-Meteo gives the pollution and the day/night hours. OSRM calculates routes on OpenStreetMap roads. We save the answers as CSV files.]
 #qa[What if one of these services stops working?][The project still runs, because the files are saved. If a download contains missing values, that file is not replaced.]
 #qa[Are you allowed to use this data?][Yes, with credit to the sources. Open-Meteo data is under the CC BY 4.0 licence and OpenStreetMap under the ODbL. Every source is listed in the report, and each chart names its own.]
@@ -241,12 +301,14 @@ Each answer is short enough to say aloud.
 
 #qa[Why a heat map?][It shows immediately where the problem is. The second heat map, by district and hour, shows when it happens.]
 #qa[Why do all the zones have almost the same colour on the map?][The real differences are small (5.5 to 7.1 µg/m³ over the last 7 days), and the color scale is intentionally locked to `0–35 µg/m³` before filtering so clean districts stay pale sand instead of appearing falsely crimson. Dots mark each sensor site; exact values are in the table below.]
+#qa[Are the sensors live?][No. They are virtual and give one reading per hour. The replay tab plays the stored readings at 3 hours every 3 seconds, to show how the values change. It writes nothing to the database. The table is ready for real-time data, because each reading is stored with its sensor and its time.]
 #qa[Is the dashboard in real time?][It reads the database and keeps results for 60 seconds. The data itself is loaded by the ETL, not received live.]
-#qa[Do the filters apply to everything?][No. The district filter (`Filters` popover, URL-synced) applies to air quality, sensors, maintenance nature/cost/trend charts, trips and CO₂ by energy. Predictive savings, citizens, the vehicle fleet map and the traffic-pollution lag cover the whole city.]
+#qa[Is the platform available in French?][Yes. One button switches the whole dashboard between English and French, including numbers, dates and the daily report. In the code, each text is written once in each language, side by side.]
+#qa[Do the filters apply to everything?][No. The district filter applies to air quality, sensors, maintenance costs and interventions, trips and CO₂ by energy. Predictive savings, citizens, the vehicle map and the link between traffic and pollution cover the whole city.]
 
 == Tests, security and limits
 
-#qa[How did you test the project?][With 14 automatic tests: 2 for the ETL, 1 for the real data, 5 for the technician rule, 5 for the business questions and 1 for the extra analyses. The SQL results are compared with the source data in Python.]
+#qa[How did you test the project?][With 16 automatic tests: 2 for the ETL, 1 for the real data, 5 for the technician rule, 5 for the business questions, 1 for the extra analyses and 2 for the dashboard: both languages, and the replay. The SQL results are compared with the source data in Python.]
 #qa[Do the tests change the database?][No. They run in a transaction that is cancelled at the end.]
 #qa[How is it protected?][The password is in a private file that is not in Git, the database only accepts connections from the local computer, and query values are sent separately from the SQL, which prevents SQL injection.]
 #qa[What about citizens' personal data?][The people are fictional. For real use, we would add accounts, access rights and anonymised names. This is not done yet.]
@@ -257,11 +319,10 @@ Each answer is short enough to say aloud.
 #qa[What was the hardest part?][_Answer with your own experience._ One good example is the two-technician rule: it concerns several rows, so it needed a deferred trigger.]
 #qa[Who did what in the team?][_Prepare this answer together before the presentation._]
 
-= 5. Words to know
+= 6. Words to know
 
 #tab((0.9fr, 2.6fr), ([Word], [Simple meaning]),
   [PM2.5], [Very fine particles in the air. The WHO limit is 15 µg/m³ on average over 24 hours.],
-  [KPI], [Key performance indicator: an important number shown at the top of the dashboard.],
   [Primary key], [The column or columns that identify each row.],
   [Foreign key], [A column that points to a row in another table.],
   [Candidate key], [Any minimal set of columns that could be the primary key.],
@@ -272,7 +333,28 @@ Each answer is short enough to say aloud.
   [Z-score], [How many standard deviations a value is from the average.],
   [Predictive, corrective, curative], [Before a failure; to fix a fault; to repair after a breakdown.])
 
-= 6. Data sources
+== Abbreviations
+
+#tab((0.9fr, 2.6fr), ([Short form], [Meaning]),
+  [1NF, 2NF, 3NF], [First, second and third normal forms.],
+  [AI], [Artificial intelligence.],
+  [BCNF], [Boyce-Codd Normal Form: a design rule that avoids repeated data.],
+  [CAMS], [Copernicus Atmosphere Monitoring Service, the European air quality model.],
+  [CC BY 4.0, ODbL], [Creative Commons Attribution licence 4.0; Open Database License.],
+  [CO₂, CO₂e], [Carbon dioxide; carbon dioxide equivalent.],
+  [CSV], [Comma-Separated Values: a text file that contains a table.],
+  [ETL], [Extract, Transform, Load: read, clean and load the data.],
+  [IEA], [International Energy Agency.],
+  [OSRM], [Open Source Routing Machine, a road route calculator.],
+  [SQL], [Structured Query Language, used to question a database.],
+  [TND], [Tunisian dinar.],
+  [UK], [United Kingdom.],
+  [UUID], [Universally Unique Identifier: a number that is never repeated.],
+  [WHO], [World Health Organization.],
+  [µg/m³, kWh, ms], [Microgram per cubic metre; kilowatt-hour; millisecond.])
+
+#pagebreak()
+= 7. Data sources
 
 We have no physical sensors, so we name our sources. Consulted on 29 December 2026.
 
@@ -285,7 +367,7 @@ We have no physical sensors, so we name our sources. Consulted on 29 December 20
   [Hydrogen], [IEA, #link("https://www.iea.org/reports/global-hydrogen-review-2024/ghg-emissions-of-hydrogen-and-its-derivatives")[Global Hydrogen Review 2024], and #link("https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/230123M-Mirai-Tech-Spec.pdf")[Toyota Mirai specification]],
   [PM2.5 limit], [WHO, #link("https://www.who.int/publications/i/item/9789240034228")[Global air quality guidelines] (2021)])
 
-= 7. Tips for difficult moments
+= 8. Tips for difficult moments
 
 - *You do not know the answer:* "We did not study that point. I would check it by..." is better than guessing.
 - *A choice is criticised:* give the reason, then the limit. "It is enough for this size. With more data, we would..."
