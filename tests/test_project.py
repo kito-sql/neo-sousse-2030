@@ -160,3 +160,7 @@ def test_analytical_views(conn):
     assert list(lags) == [0, 1, 2, 3, 4]
     assert all(-1 <= value <= 1 for value in lags.values())
     assert rows(conn, "SELECT count(*) FROM a2_sensor_anomalies")[0][0] > 0
+
+
+def test_ci_turns_red():
+    assert False
