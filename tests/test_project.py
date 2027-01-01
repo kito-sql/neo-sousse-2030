@@ -163,4 +163,4 @@ def test_analytical_views(conn):
 
 
 def test_ci_turns_red():
-    assert False
+    assert 1 + 1 == 3
