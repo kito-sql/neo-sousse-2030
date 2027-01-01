@@ -6,6 +6,7 @@
 
 Smart city analytics platform for Sousse combining a normalized PostgreSQL 17 warehouse, transactional ETL, and a Streamlit dashboard over public and simulated urban data.
 
+[![CI](https://github.com/kito-sql/neo-sousse-2030/actions/workflows/ci.yml/badge.svg)](https://github.com/kito-sql/neo-sousse-2030/actions/workflows/ci.yml)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-164E63?style=flat-square&logo=python&logoColor=white)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-164E63?style=flat-square&logo=postgresql&logoColor=white)
 ![Streamlit 1.69](https://img.shields.io/badge/Streamlit-1.69-0F766E?style=flat-square&logo=streamlit&logoColor=white)
